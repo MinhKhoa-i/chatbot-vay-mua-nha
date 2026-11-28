@@ -44,6 +44,18 @@ Lần 2 (chạy sau khi chuyển sang mô hình trực tuyến và nạp 60 FAQ,
 | EVAL-49 | Chỉ do lượt xác nhận: ngữ cảnh giữ đúng (đổi sang 15 năm, giữ 1,2 tỷ và 9%) nhưng chưa có số. | Thêm lượt "Xác nhận tính" vào EVAL-49 rồi chạy lại. | #90 |
 | EVAL-50 | **Mất ngữ cảnh giữa hai luồng:** lượt 2 (luồng tra cứu) khách đã nói 1 tỷ, 15 năm; lượt 3 (luồng ước tính) bot hỏi lại số tiền và thời hạn. | Khi vào luồng ước tính, lấy số tiền, thời hạn, giá nhà từ các lượt trước của cuộc trò chuyện (bộ nhớ hội thoại) trước khi hỏi lại. | #89 |
 
+### Chạy lại EVAL-48 đến EVAL-50 có lượt "Xác nhận tính" (29/11/2026, #90)
+
+Bộ câu hỏi thêm lượt "Xác nhận tính" sau mỗi lượt yêu cầu tính số (#90), rồi chạy lại 3 câu trên `dev` ở `fa7f0d7`. Chi tiết: mục cuối `docs/eval-results-lan3.md`.
+
+| Câu | Lần 3 (27/11) | Chạy lại (29/11) | Ghi chú | Issue còn mở |
+|---|---|---|---|---|
+| EVAL-48 | Một phần | Một phần | Lượt 1 đi nhánh tra cứu (LTV 50% đúng), lượt "Xác nhận tính" mở phiên ước tính mới và hỏi lại hết thông tin. Chạy thêm 2 lần: lượt 1 vào luồng ước tính, số đúng (17.500.000 và 14.000.000 đồng) nhưng không có LTV. | #88, #89 |
+| EVAL-49 | Một phần | **Đúng** | Cả 4 lượt đúng: 14.000.000 đồng (20 năm), 15.666.667 đồng (15 năm), số từ backend. | |
+| EVAL-50 | Một phần | Một phần | Lượt 3 dùng đúng 1 tỷ, 15 năm và ra 13.055.556 đồng (lần 3 hỏi lại). Lượt 2 không trả lời LTV 40%. | #88 |
+
+Kết quả 50 câu sau khi chạy lại: **Đúng 46, Một phần 4** (lần 3: 45 và 5).
+
 ---
 
 ## Lần 1 (15/11/2026)

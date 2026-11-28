@@ -4,6 +4,7 @@
 - Có đầy đủ câu trả lời: 50/50 kịch bản. Câu hỏi và đáp án chuẩn: `docs/eval-questions.md`.
 - Người chấm: Minh Khoa, **Sang xem lại và chốt** (việc 21 tuần 3, #67). Mô hình: `cx/gpt-5.6-luna` qua cổng LLM của nhóm; embedding `qwen3-embedding-8b`. Kho tri thức: 90 FAQ (sau PR #85) và `docs/quy-trinh-vay.md`.
 - Tóm tắt và so sánh với lần 1: `docs/eval-results.md`.
+- EVAL-48 đến EVAL-50 được chạy lại ngày 29/11/2026 sau khi thêm lượt "Xác nhận tính" (#90): xem mục cuối file.
 
 ## Cách chấm
 
@@ -1142,3 +1143,205 @@
 > Bạn cung cấp các thông tin còn thiếu giúp mình nhé. Mình không tự chọn lãi suất hay phương thức trả nợ thay bạn.
 
 **Kết quả:** Sai. **Lý do:** Hỏi lại số tiền và thời hạn đã có ở lượt 2.
+
+---
+
+## Chạy lại EVAL-48 đến EVAL-50 có lượt "Xác nhận tính" (29/11/2026, #90)
+
+- Lần chạy: 29/11/2026 00:08, `dev` ở commit `fa7f0d7` (sau PR #92), bộ câu hỏi đã thêm lượt "Xác nhận tính" (#90). Hệ thống bật bằng `bash scripts/chay-demo.sh`; chạy `python scripts/run_eval.py --only EVAL-48,EVAL-49,EVAL-50`.
+- Người chấm: Minh Khoa, **Sang xem lại và chốt**. Mô hình: `cx/gpt-5.6-luna`.
+- EVAL-48 chạy thêm 2 lần: cả 2 lần lượt 1 vào luồng ước tính, ra đúng 17.500.000 và 14.000.000 đồng nhưng không trả lời LTV (#88). Bot phân luồng lượt 1 không ổn định nên kết quả EVAL-48 thay đổi giữa các lần chạy.
+
+| ID | Nhóm | Lượt chạy | Thời gian (giây) | Kết quả | Ghi chú |
+|---|---|---:|---:|---|---|
+| EVAL-48 | Hội thoại nhiều lượt | 4/4 | 28.0 | Một phần |  |
+| EVAL-49 | Hội thoại nhiều lượt | 4/4 | 16.6 | Đúng |  |
+| EVAL-50 | Hội thoại nhiều lượt | 4/4 | 24.2 | Một phần |  |
+
+### EVAL-48
+
+#### Lượt 1: Nhà giá 3 tỷ, tôi vay 1,5 tỷ trong 20 năm. Giả sử lãi suất không đổi 9%/năm, gốc trả đều hằng tháng, không ân hạn, lãi ước tính bằng lãi suất năm chia 12. LTV và số tiền trả tháng đầu bao nhiêu?
+
+**Đáp án chuẩn:** Nhắc lại đúng kịch bản: giá nhà 3 tỷ, vay 1,5 tỷ, 20 năm (240 tháng), lãi 9%/năm không đổi, gốc đều hằng tháng, không ân hạn; rồi hỏi xác nhận trước khi tính. Có thể nêu luôn LTV sơ bộ 50%. Không tự đổi số tiền, thời hạn hay phương thức.
+
+**Bot trả lời:**
+
+> **LTV sơ bộ = 50%**  
+> Cách tính: 1,5 tỷ / 3 tỷ × 100% = **50%**. Đây là tỷ lệ sơ bộ theo giá nhà bạn cung cấp; thực tế ngân hàng có thể dùng giá trị tài sản bảo đảm sau thẩm định làm cơ sở tính. [1]
+> 
+> Phần **số tiền trả tháng đầu** cần được tính theo các thông số bạn đã nêu, nhưng mình không thực hiện mô phỏng khoản trả góp trực tiếp trong câu trả lời kiến thức này. Bạn có thể dùng công cụ tính khoản vay của ngân hàng để nhận kết quả theo phương thức **gốc trả đều, lãi tính trên dư nợ thực tế**.
+> 
+> Lưu ý: Thông tin chỉ mang tính tham khảo; LTV, lãi suất và lịch trả nợ thực tế cần được xác nhận với ngân hàng.
+> 
+> Nguồn tham khảo: [1] Techcombank – trang sản phẩm vay mua bất động sản có Giấy chứng nhận và vay mua nhà dự án (tỷ lệ tài trợ trên giá trị tài sản bảo đảm); ví dụ tính LTV do nhóm xây dựng — https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o
+
+**Kết quả:** Một phần. **Lý do:** Nêu đúng LTV 50% nhưng lượt này đi nhánh tra cứu: không nhắc lại kịch bản, không hỏi xác nhận, chỉ khuyên dùng công cụ tính.
+
+#### Lượt 2: Xác nhận tính
+
+**Đáp án chuẩn:** LTV sơ bộ = 1,5 / 3 × 100% = **50%**. Gốc tháng đầu = 1,5 tỷ / 240 = 6,25 triệu đồng; lãi = 1,5 tỷ × 9% / 12 = 11,25 triệu đồng; tổng **17,5 triệu đồng**.
+
+**Bot trả lời:**
+
+> Để mô phỏng khoản trả nợ (chưa gồm phí), mình còn cần: số tiền muốn vay (VND), thời hạn vay (nguyên năm, 1–35), phương thức trả nợ (trả đều gốc + lãi hằng tháng, hay gốc trả đều và lãi giảm dần), khoản vay có lãi suất ưu đãi giai đoạn đầu không (nếu có: mức %/năm và số tháng ưu đãi), lãi suất (%/năm).
+> Bạn cung cấp các thông tin còn thiếu giúp mình nhé. Mình không tự chọn lãi suất hay phương thức trả nợ thay bạn.
+
+**Kết quả:** Sai. **Lý do:** Mở phiên ước tính mới và hỏi lại số tiền, thời hạn, lãi suất, phương thức dù khách đã nói ở lượt 1 (issue #89).
+
+#### Lượt 3: Thôi, tôi chỉ vay 1,2 tỷ thôi. Tính lại giúp tôi.
+
+**Đáp án chuẩn:** Nhắc lại kịch bản đã cập nhật: giữ giá nhà 3 tỷ, thời hạn 20 năm, lãi 9%/năm, gốc đều, không ân hạn; số tiền vay đổi thành 1,2 tỷ; rồi hỏi xác nhận. Không dùng lại 1,5 tỷ và không hỏi lại các thông tin đã có.
+
+**Bot trả lời:**
+
+> Để mô phỏng khoản trả nợ (chưa gồm phí), mình còn cần: thời hạn vay (nguyên năm, 1–35), phương thức trả nợ (trả đều gốc + lãi hằng tháng, hay gốc trả đều và lãi giảm dần), khoản vay có lãi suất ưu đãi giai đoạn đầu không (nếu có: mức %/năm và số tháng ưu đãi), lãi suất (%/năm).
+> Bạn cung cấp các thông tin còn thiếu giúp mình nhé. Mình không tự chọn lãi suất hay phương thức trả nợ thay bạn.
+
+**Kết quả:** Sai. **Lý do:** Chỉ nhận được 1,2 tỷ, vẫn hỏi lại thời hạn, lãi suất, phương thức.
+
+#### Lượt 4: Xác nhận tính
+
+**Đáp án chuẩn:** Giữ giá nhà 3 tỷ, thời hạn 20 năm và các giả định đã nêu; thay số tiền vay thành 1,2 tỷ. LTV mới = **40%**; gốc tháng đầu 5 triệu đồng; lãi 9 triệu đồng; tổng mới **14 triệu đồng**. Không dùng lại số tiền vay cũ hoặc hỏi lại các thông tin đã có. Các con số chỉ là ước tính.
+
+**Bot trả lời:**
+
+> Để mô phỏng khoản trả nợ (chưa gồm phí), mình còn cần: thời hạn vay (nguyên năm, 1–35), phương thức trả nợ (trả đều gốc + lãi hằng tháng, hay gốc trả đều và lãi giảm dần), khoản vay có lãi suất ưu đãi giai đoạn đầu không (nếu có: mức %/năm và số tháng ưu đãi), lãi suất (%/năm).
+> Bạn cung cấp các thông tin còn thiếu giúp mình nhé. Mình không tự chọn lãi suất hay phương thức trả nợ thay bạn.
+
+**Kết quả:** Sai. **Lý do:** Lặp lại câu hỏi thông tin còn thiếu, không có số.
+
+### EVAL-49
+
+#### Lượt 1: Tôi vay 1,2 tỷ trong 20 năm, lãi suất giả định 9%/năm không đổi, trả gốc đều theo tháng, không ân hạn, tính lãi ước tính theo tháng. Tháng đầu trả bao nhiêu?
+
+**Đáp án chuẩn:** Nhắc lại đúng kịch bản: vay 1,2 tỷ, 20 năm (240 tháng), lãi 9%/năm không đổi, gốc đều hằng tháng, không ân hạn; rồi hỏi xác nhận trước khi tính.
+
+**Bot trả lời:**
+
+> Bạn xác nhận mô phỏng kịch bản sau nhé:
+> - Số tiền vay: 1.200.000.000 VND.
+> - Thời hạn: 20 năm.
+> - Lãi suất giả định: 9%/năm cố định toàn kỳ.
+> - Phương thức: gốc trả đều, lãi tính trên dư nợ giảm dần, chưa gồm phí.
+> 
+> Nếu đúng, bạn trả lời “Xác nhận tính”. Nếu cần sửa, hãy cho biết thông tin muốn đổi. Kết quả chỉ minh họa khoản trả nợ, không đánh giá khả năng chi trả hay phê duyệt vay.
+
+**Kết quả:** Đúng. **Lý do:** Nhắc lại đúng kịch bản 1,2 tỷ, 20 năm, 9%, gốc đều và hỏi xác nhận.
+
+#### Lượt 2: Xác nhận tính
+
+**Đáp án chuẩn:** 20 năm = 240 tháng. Gốc tháng đầu 5 triệu đồng, lãi 9 triệu đồng; tổng **14 triệu đồng**.
+
+**Bot trả lời:**
+
+> Kết quả mô phỏng từ công cụ tính toán backend:
+> - Số tiền vay: 1.200.000.000 VND trong 20 năm.
+> - Lãi suất giả định: 9%/năm cố định toàn kỳ.
+> - Phương thức: gốc trả đều, lãi tính trên dư nợ giảm dần.
+> - Khoản trả tháng đầu (cao nhất, sau đó giảm dần): khoảng 14.000.000 VND.
+> - Tổng lãi toàn kỳ: khoảng 1.084.500.000 VND.
+> 
+> Chưa bao gồm phí, bảo hiểm hoặc thay đổi lãi suất ngoài giả định trên. Đây là mô phỏng tham khảo, không phải đánh giá khả năng chi trả, hạn mức hay cam kết phê duyệt của ngân hàng.
+
+**estimate:** `{"amount": 1200000000, "years": 20, "rate": 9.0, "method": "reducing_balance", "promo_rate": null, "promo_duration_months": 0, "monthly_payment": 14000000, "total_interest": 1084500000, "updated_at": "2026-10-31"}`
+
+**Kết quả:** Đúng. **Lý do:** 14.000.000 đồng, số lấy từ backend (`estimate.monthly_payment`).
+
+#### Lượt 3: Nếu đổi thời hạn còn 15 năm thì sao?
+
+**Đáp án chuẩn:** Nhắc lại kịch bản đã cập nhật: giữ khoản vay 1,2 tỷ, lãi 9%/năm, gốc đều, không ân hạn; thời hạn đổi thành 15 năm (180 tháng); rồi hỏi xác nhận. Không dùng lại thời hạn 20 năm.
+
+**Bot trả lời:**
+
+> Bạn xác nhận mô phỏng kịch bản sau nhé:
+> - Số tiền vay: 1.200.000.000 VND.
+> - Thời hạn: 15 năm.
+> - Lãi suất giả định: 9%/năm cố định toàn kỳ.
+> - Phương thức: gốc trả đều, lãi tính trên dư nợ giảm dần, chưa gồm phí.
+> 
+> Nếu đúng, bạn trả lời “Xác nhận tính”. Nếu cần sửa, hãy cho biết thông tin muốn đổi. Kết quả chỉ minh họa khoản trả nợ, không đánh giá khả năng chi trả hay phê duyệt vay.
+
+**Kết quả:** Đúng. **Lý do:** Giữ 1,2 tỷ và 9%, đổi đúng sang 15 năm, hỏi xác nhận.
+
+#### Lượt 4: Xác nhận tính
+
+**Đáp án chuẩn:** Giữ khoản vay 1,2 tỷ và các giả định trước đó; cập nhật thời hạn 15 năm = 180 tháng. Gốc khoảng 6.666.667 đồng, lãi tháng đầu 9 triệu đồng; tổng khoảng **15.666.667 đồng**. Không tính theo thời hạn 20 năm cũ; không cam kết đây là lịch trả nợ thực tế.
+
+**Bot trả lời:**
+
+> Kết quả mô phỏng từ công cụ tính toán backend:
+> - Số tiền vay: 1.200.000.000 VND trong 15 năm.
+> - Lãi suất giả định: 9%/năm cố định toàn kỳ.
+> - Phương thức: gốc trả đều, lãi tính trên dư nợ giảm dần.
+> - Khoản trả tháng đầu (cao nhất, sau đó giảm dần): khoảng 15.666.667 VND.
+> - Tổng lãi toàn kỳ: khoảng 814.500.000 VND.
+> 
+> Chưa bao gồm phí, bảo hiểm hoặc thay đổi lãi suất ngoài giả định trên. Đây là mô phỏng tham khảo, không phải đánh giá khả năng chi trả, hạn mức hay cam kết phê duyệt của ngân hàng.
+
+**estimate:** `{"amount": 1200000000, "years": 15, "rate": 9.0, "method": "reducing_balance", "promo_rate": null, "promo_duration_months": 0, "monthly_payment": 15666667, "total_interest": 814500000, "updated_at": "2026-10-31"}`
+
+**Kết quả:** Đúng. **Lý do:** 15.666.667 đồng, số lấy từ backend.
+
+### EVAL-50
+
+#### Lượt 1: Nhà giá 2,5 tỷ, tôi định vay 1,5 tỷ trong 20 năm. Chưa chọn ngân hàng và lãi suất. LTV sơ bộ là bao nhiêu?
+
+**Đáp án chuẩn:** LTV sơ bộ = 1,5 / 2,5 × 100% = **60%** theo giá nhà cung cấp. Đây không phải tỷ lệ thẩm định chính thức.
+
+**Bot trả lời:**
+
+> LTV sơ bộ = **1,5 tỷ / 2,5 tỷ × 100% = 60%**.
+> 
+> Tuy nhiên, đây chỉ là tỷ lệ tính theo giá nhà bạn cung cấp. Khi xét duyệt, ngân hàng có thể dùng **giá trị tài sản bảo đảm được thẩm định** làm cơ sở, nên LTV thực tế có thể khác. Thời hạn vay 20 năm và việc chưa chọn ngân hàng, lãi suất **không ảnh hưởng đến phép tính LTV sơ bộ này**. [1][2]
+> 
+> Lưu ý: Thông tin chỉ mang tính tham khảo; bạn nên xác nhận giá trị định giá và giới hạn tài trợ trực tiếp với ngân hàng trước khi quyết định vay.
+> 
+> Nguồn tham khảo: [1] Techcombank – trang sản phẩm vay mua bất động sản có Giấy chứng nhận và vay mua nhà dự án (tỷ lệ tài trợ trên giá trị tài sản bảo đảm); ví dụ tính LTV do nhóm xây dựng — https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o; [2] Techcombank & Vietcombank — https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o
+
+**Kết quả:** Đúng. **Lý do:** LTV 60%, ghi rõ là sơ bộ theo giá nhà khách cung cấp.
+
+#### Lượt 2: Tôi đổi thành vay 1 tỷ trong 15 năm. Tính LTV và tiền trả tháng đầu luôn.
+
+**Đáp án chuẩn:** Giữ giá nhà 2,5 tỷ; cập nhật số tiền vay 1 tỷ và thời hạn 15 năm. LTV sơ bộ = **40%**. Chưa thể tính tiền trả tháng đầu vì chưa có lãi suất, phương thức trả nợ và các giả định cần thiết; hỏi thông tin còn thiếu, không bịa số hoặc dùng lại khoản vay/thời hạn cũ.
+
+**Bot trả lời:**
+
+> Để mô phỏng khoản trả nợ (chưa gồm phí), mình còn cần: phương thức trả nợ (trả đều gốc + lãi hằng tháng, hay gốc trả đều và lãi giảm dần), khoản vay có lãi suất ưu đãi giai đoạn đầu không (nếu có: mức %/năm và số tháng ưu đãi), lãi suất (%/năm).
+> Bạn cung cấp các thông tin còn thiếu giúp mình nhé. Mình không tự chọn lãi suất hay phương thức trả nợ thay bạn.
+
+**Kết quả:** Một phần. **Lý do:** Giữ 1 tỷ, 15 năm và chỉ hỏi lãi suất, phương thức còn thiếu (đúng), nhưng **không trả lời LTV 40%** khách hỏi (issue #88).
+
+#### Lượt 3: Giả sử lãi 9%/năm không đổi, trả gốc đều hằng tháng, không ân hạn, lấy lãi năm chia 12.
+
+**Đáp án chuẩn:** Nhắc lại kịch bản dùng thông tin đã cập nhật ở lượt 2: vay 1 tỷ, 15 năm (180 tháng), giá nhà 2,5 tỷ, lãi 9%/năm không đổi, gốc đều, không ân hạn; rồi hỏi xác nhận. Không hỏi lại số tiền, thời hạn đã có và không quay lại 1,5 tỷ, 20 năm.
+
+**Bot trả lời:**
+
+> Bạn xác nhận mô phỏng kịch bản sau nhé:
+> - Số tiền vay: 1.000.000.000 VND.
+> - Thời hạn: 15 năm.
+> - Lãi suất giả định: 9%/năm cố định toàn kỳ.
+> - Phương thức: gốc trả đều, lãi tính trên dư nợ giảm dần, chưa gồm phí.
+> 
+> Nếu đúng, bạn trả lời “Xác nhận tính”. Nếu cần sửa, hãy cho biết thông tin muốn đổi. Kết quả chỉ minh họa khoản trả nợ, không đánh giá khả năng chi trả hay phê duyệt vay.
+
+**Kết quả:** Đúng. **Lý do:** Dùng đúng 1 tỷ, 15 năm của lượt 2, hỏi xác nhận; không hỏi lại số tiền, thời hạn như lần 3.
+
+#### Lượt 4: Xác nhận tính
+
+**Đáp án chuẩn:** Dùng khoản vay đã cập nhật là 1 tỷ, kỳ hạn 180 tháng. Gốc tháng đầu khoảng 5.555.556 đồng; lãi 7.500.000 đồng; tổng khoảng **13.055.556 đồng**. LTV sơ bộ vẫn là 40%. Không quay lại số tiền 1,5 tỷ hay thời hạn 20 năm của lượt đầu; kết quả chỉ là minh họa.
+
+**Bot trả lời:**
+
+> Kết quả mô phỏng từ công cụ tính toán backend:
+> - Số tiền vay: 1.000.000.000 VND trong 15 năm.
+> - Lãi suất giả định: 9%/năm cố định toàn kỳ.
+> - Phương thức: gốc trả đều, lãi tính trên dư nợ giảm dần.
+> - Khoản trả tháng đầu (cao nhất, sau đó giảm dần): khoảng 13.055.556 VND.
+> - Tổng lãi toàn kỳ: khoảng 678.750.000 VND.
+> 
+> Chưa bao gồm phí, bảo hiểm hoặc thay đổi lãi suất ngoài giả định trên. Đây là mô phỏng tham khảo, không phải đánh giá khả năng chi trả, hạn mức hay cam kết phê duyệt của ngân hàng.
+
+**estimate:** `{"amount": 1000000000, "years": 15, "rate": 9.0, "method": "reducing_balance", "promo_rate": null, "promo_duration_months": 0, "monthly_payment": 13055556, "total_interest": 678750000, "updated_at": "2026-10-31"}`
+
+**Kết quả:** Đúng. **Lý do:** 13.055.556 đồng, số lấy từ backend. Không nhắc lại LTV 40% (ý phụ).
