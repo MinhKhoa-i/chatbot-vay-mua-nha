@@ -63,11 +63,13 @@ export async function getBanks() {
 }
 
 // POST /api/estimate (docs/api.md, mục 3.3)
-// params: { amount, years, rate, method, promo_rate?, promo_duration_months?,
+// params: { amount, years, rate, method, promo_rate?, promo_duration_months?, grace_period_months?,
 //           property_value?, monthly_income?, existing_monthly_debt?, max_ltv_percent?, max_dti_percent?,
 //           prepay_amount?, prepay_fee_percent? }
 // Có property_value thì response có ltv_percent; gửi cả property_value và monthly_income thì có max_loan
 // (hạn mức vay tối đa); gửi cả prepay_amount và prepay_fee_percent thì có prepay. Không gửi thì null.
+// Luôn có max_monthly_payment, max_payment_month (tháng trả cao nhất, bug #81); có grace_period_months > 0
+// thì có grace_monthly_payment, after_grace_monthly_payment (issue #87), không thì null.
 export async function estimateLoan(params) {
   const body = { method: "annuity", promo_rate: null, promo_duration_months: 0, ...params };
   if (!USE_MOCK) {
@@ -104,21 +106,26 @@ export async function rankBanks(params) {
 // ---- Dữ liệu mẫu (chỉ dùng khi VITE_USE_MOCK=true) ----
 // Giống backend/app/main.py: cùng trường trả về, cùng câu báo lỗi
 function mockEstimate(body) {
-  const { amount, years, rate, method, promo_rate, promo_duration_months } = body;
+  const { amount, years, rate, method, promo_rate, promo_duration_months, grace_period_months = 0 } = body;
   if (!Number.isInteger(years) || years < 1 || years > 35) throw new ApiError("Thời hạn vay phải từ 1 đến 35 năm");
   let rows;
   let limit = null;
   let prepay = null;
   try {
-    rows = schedule(amount, years * 12, rate, method, promo_rate, promo_duration_months);
+    rows = schedule(amount, years * 12, rate, method, promo_rate, promo_duration_months, grace_period_months);
     limit = mockMaxLoan(body);
     prepay = mockPrepay(body);
   } catch (e) {
     throw new ApiError(e.message);
   }
+  const highest = rows.reduce((a, r) => (r.payment > a.payment ? r : a)); // bằng nhau giữ tháng sớm nhất
   return {
-    amount, years, rate, method, promo_rate, promo_duration_months,
+    amount, years, rate, method, promo_rate, promo_duration_months, grace_period_months,
     monthly_payment: rows[0].payment,
+    max_monthly_payment: highest.payment,
+    max_payment_month: highest.month,
+    grace_monthly_payment: grace_period_months ? rows[0].payment : null,
+    after_grace_monthly_payment: grace_period_months ? rows[grace_period_months].payment : null,
     total_interest: rows.reduce((t, r) => t + r.interest, 0),
     max_loan: limit,
     ltv_percent: mockLtvPercent(body),
@@ -150,7 +157,7 @@ function mockMaxLoan(body) {
   const ltv = body.max_ltv_percent ?? 80;
   const dti = body.max_dti_percent ?? 50;
   const result = maxLoan(value, income, body.years * 12, body.rate, body.method, body.promo_rate,
-    body.promo_duration_months, 0, body.existing_monthly_debt ?? 0, ltv, dti / 100);
+    body.promo_duration_months, body.grace_period_months ?? 0, body.existing_monthly_debt ?? 0, ltv, dti / 100);
   return { ...result, max_ltv_percent: ltv, max_dti_percent: dti };
 }
 
