@@ -58,10 +58,14 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
 * `reference_name` (`string`): Tên nguồn/loại lãi suất tham chiếu (ví dụ: LSTK 12T hoặc Lãi suất cơ sở).
 * `reference_rate_percent` (`number` hoặc `null`): Mức lãi suất tham chiếu hiện tại (%/năm).
 * `margin_min_percent` (`number` hoặc `null`): Biên độ cộng tối thiểu (%/năm).
-* `margin_max_percent` (`number` hoặc `null`): Biên độ cộng tối đa (%/năm).
+* `margin_max_percent` (`number` hoặc `null`): Biên độ cộng tối đa (%/năm). Nếu nguồn chỉ công bố mức "từ X%" thì trường này để `null`.
 * `formula_description` (`string`): Diễn giải công thức tính lãi thả nổi.
-* `as_of` (`string`): Ngày hiệu lực của lãi suất tham chiếu (`YYYY-MM-DD`).
-* `source_url` (`string`): Đường dẫn tra cứu biểu lãi suất tham chiếu chính thức.
+* `as_of` (`string`): Ngày hiệu lực hoặc ngày ngân hàng công bố lãi suất tham chiếu/biểu lãi suất (`YYYY-MM-DD`).
+* `source_url` (`string`): Đường dẫn trực tiếp tra cứu biểu lãi suất tham chiếu chính thức của ngân hàng.
+* **Quy tắc tính lãi sau ưu đãi tham khảo (thống nhất cho Backend và Chatbot):**
+  * Lãi tham khảo = `reference_rate_percent` + `margin_min_percent`.
+  * Thiếu một trong hai trường (`null`) thì **không tính được** (hệ thống không tự suy đoán, cần dựa vào giả định do người dùng cung cấp hoặc thông báo chưa đủ dữ liệu).
+  * Nếu có cả `margin_max_percent`, khoảng lãi sau ưu đãi tham khảo là từ (`reference_rate_percent` + `margin_min_percent`) đến (`reference_rate_percent` + `margin_max_percent`).
 
 ---
 

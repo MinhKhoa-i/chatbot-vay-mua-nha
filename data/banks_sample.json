@@ -26,7 +26,7 @@
           "margin_min_percent": 3.0,
           "margin_max_percent": 3.5,
           "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm 12 tháng trả sau + Biên độ 3,0% - 3,5%/năm",
-          "as_of": "2026-11-16",
+          "as_of": "2024-04-01",
           "source_url": "https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-Tien-ich/Ty-gia-Lai-suat"
         }
       },
@@ -114,9 +114,9 @@
           "reference_name": "Lãi suất tiền gửi tiết kiệm cá nhân 24 tháng trả sau (VND)",
           "reference_rate_percent": 4.7,
           "margin_min_percent": 3.5,
-          "margin_max_percent": 4.0,
-          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm 24 tháng trả sau + Biên độ từ 3,5%/năm",
-          "as_of": "2026-11-16",
+          "margin_max_percent": null,
+          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm 24 tháng trả sau + Biên độ từ 3,5%/năm (nguồn chỉ công bố mức sàn từ 3,5%/năm, trần để null)",
+          "as_of": "2024-03-30",
           "source_url": "https://bidv.com.vn/vn/tra-cuu-lai-suat"
         }
       },
@@ -190,7 +190,7 @@
           "margin_min_percent": 3.0,
           "margin_max_percent": 4.0,
           "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở Techcombank theo kỳ hạn + Biên độ 3,0% - 4,0%/năm",
-          "as_of": "2026-11-16",
+          "as_of": "2024-06-01",
           "source_url": "https://techcombank.com/cong-cu-tien-ich/bieu-phi-lai-suat"
         }
       },
@@ -264,8 +264,8 @@
           "margin_min_percent": 3.5,
           "margin_max_percent": 4.0,
           "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm 12 tháng trả sau + Biên độ 3,5% - 4,0%/năm",
-          "as_of": "2026-11-16",
-          "source_url": "https://www.vietinbank.vn/vn/lai-suat/"
+          "as_of": "2024-04-16",
+          "source_url": "https://www.vietinbank.vn/ca-nhan/bieu-phi-lai-suat/lai-suat"
         }
       },
       "promotions": {
@@ -339,7 +339,7 @@
           "margin_min_percent": 3.0,
           "margin_max_percent": 3.5,
           "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm 12 tháng trả sau + Biên độ 3,0% - 3,5%/năm",
-          "as_of": "2026-11-16",
+          "as_of": "2024-03-15",
           "source_url": "https://www.agribank.com.vn/vn/lai-suat-cho-vay-agribank/"
         }
       },
@@ -425,10 +425,10 @@
           "reference_name": "Lãi suất cơ sở MB áp dụng cho khách hàng cá nhân vay trung dài hạn",
           "reference_rate_percent": 7.8,
           "margin_min_percent": 3.2,
-          "margin_max_percent": 4.2,
-          "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở MB Bank + Biên độ từ 3,2%/năm",
-          "as_of": "2026-11-16",
-          "source_url": "https://www.mbbank.com.vn/cong-cu-tinh-toan/lai-suat-co-so"
+          "margin_max_percent": null,
+          "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở MB Bank + Biên độ từ 3,2%/năm (nguồn chỉ công bố mức sàn từ 3,2%/năm, trần để null)",
+          "as_of": "2024-01-01",
+          "source_url": "https://www.mbbank.com.vn/bieu-phi-lai-suat"
         }
       },
       "promotions": {
@@ -501,8 +501,8 @@
           "margin_min_percent": 3.0,
           "margin_max_percent": 4.0,
           "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở VPBank + Biên độ 3,0% - 4,0%/năm",
-          "as_of": "2026-11-16",
-          "source_url": "https://www.vpbank.com.vn/ca-nhan/lai-suat-co-so"
+          "as_of": "2023-10-16",
+          "source_url": "https://www.vpbank.com.vn/bieu-phi-va-lai-suat"
         }
       },
       "promotions": {
@@ -585,8 +585,8 @@
           "margin_min_percent": 3.0,
           "margin_max_percent": 3.8,
           "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở ACB kỳ hạn 12 tháng + Biên độ 3,0% - 3,8%/năm",
-          "as_of": "2026-11-16",
-          "source_url": "https://acb.com.vn/lai-suat-co-so"
+          "as_of": "2024-01-02",
+          "source_url": "https://acb.com.vn/ty-gia-lai-suat"
         }
       },
       "promotions": {

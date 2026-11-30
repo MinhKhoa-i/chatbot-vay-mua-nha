@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "updated_at": "2026-11-26",
-  "description": "Danh mục các khoản thuế, phí và chi phí phát sinh liên quan trong quá trình mua nhà và vay vốn ngân hàng tại Việt Nam. Phục vụ chatbot giải thích chi phí thực tế cho khách hàng ngoài tiền mua nhà.",
+  "description": "Danh mục các khoản thuế, phí và chi phí phát sinh liên quan trong quá trình mua nhà và vay vốn ngân hàng tại Việt Nam. Phục vụ chatbot giải thích chi tiết và chính xác căn cứ pháp lý, biểu phí thực tế cho khách hàng ngoài số tiền mua nhà.",
   "cost_groups": [
     {
       "group_id": "taxes_and_state_fees",
@@ -10,50 +10,53 @@
         {
           "code": "personal_income_tax",
           "name": "Thuế thu nhập cá nhân (TNCN)",
-          "rate_description": "2% trên giá trị chuyển nhượng ghi trên hợp đồng công chứng (hoặc giá tính thuế theo quy định nhà nước nếu giá ghi thấp hơn)",
-          "payer_typical": "Người bán (thỏa thuận trong hợp đồng chuyển nhượng)",
-          "legal_basis": "Luật Thuế thu nhập cá nhân và các văn bản hướng dẫn hiện hành",
+          "rate_description": "2% trên giá trị chuyển nhượng ghi trên hợp đồng công chứng (hoặc theo biểu giá tính thuế do UBND cấp tỉnh ban hành nếu giá ghi trên hợp đồng thấp hơn quy định)",
+          "payer_typical": "Người bán (hoặc theo thỏa thuận giữa hai bên ghi trong hợp đồng mua bán)",
+          "legal_basis": "Khoản 5 Điều 3 và Điều 14 Luật Thuế thu nhập cá nhân 2007 (sửa đổi, bổ sung 2012)",
           "as_of": "2026-11-26",
-          "source_url": "https://www.gdt.gov.vn"
+          "source_url": "https://thuvienphapluat.vn/van-ban/Thue-Phi-Le-Phi/Luat-thue-thu-nhap-ca-nhan-2007-04-2007-QH12-59840.aspx"
         },
         {
           "code": "registration_fee",
           "name": "Lệ phí trước bạ nhà đất",
-          "rate_description": "0,5% trên giá trị nhà đất theo biểu giá quy định của UBND cấp tỉnh hoặc giá trị ghi trên hợp đồng chuyển nhượng",
-          "payer_typical": "Người mua (bên nhận chuyển nhượng quyền sử dụng, sở hữu)",
-          "legal_basis": "Nghị định số 10/2022/NĐ-CP về lệ phí trước bạ",
+          "rate_description": "0,5% trên giá trị nhà đất theo biểu giá tính lệ phí trước bạ do UBND cấp tỉnh ban hành hoặc giá trị ghi trên hợp đồng chuyển nhượng",
+          "payer_typical": "Người mua (bên nhận chuyển nhượng quyền sở hữu, quyền sử dụng)",
+          "legal_basis": "Điều 7 và Điều 8 Nghị định số 10/2022/NĐ-CP về lệ phí trước bạ",
           "as_of": "2026-11-26",
-          "source_url": "https://www.gdt.gov.vn"
+          "source_url": "https://vanban.chinhphu.vn/default.aspx?pageid=27160&docid=205244"
         },
         {
           "code": "cadastral_and_cert_fee",
           "name": "Lệ phí cấp Giấy chứng nhận và phí thẩm định hồ sơ địa chính",
-          "rate_description": "Từ 500.000 đến 5.000.000 VND tùy theo quy định từng tỉnh/thành phố và loại tài sản (nhà riêng lẻ hay chung cư)",
-          "payer_typical": "Người mua khi làm thủ tục sang tên đổi sổ",
+          "rate_description": "Chưa có mức công bố chung thống nhất toàn quốc; do HĐND từng tỉnh/thành phố trực thuộc Trung ương quy định cụ thể theo thẩm quyền phân cấp",
+          "payer_typical": "Người mua khi làm thủ tục đăng ký biến động, sang tên đổi sổ",
+          "legal_basis": "Thông tư số 85/2019/TT-BTC (sửa đổi, bổ sung bởi Thông tư 106/2021/TT-BTC)",
           "as_of": "2026-11-26",
-          "source_url": "https://dichvucong.gov.vn"
+          "source_url": "https://thuvienphapluat.vn/van-ban/Thue-Phi-Le-Phi/Thong-tu-85-2019-TT-BTC-huong-dan-ve-phi-va-le-phi-thuoc-tham-quyen-quyet-dinh-cua-HDND-tinh-430932.aspx"
         }
       ]
     },
     {
       "group_id": "notary_and_legal_fees",
-      "group_name": "Phí công chứng và đăng ký giao dịch bảo đảm",
+      "group_name": "Phí công chứng và đăng ký biện pháp bảo đảm",
       "items": [
         {
           "code": "notary_fee_contract",
-          "name": "Phí công chứng hợp đồng mua bán / chuyển nhượng",
-          "rate_description": "Tính theo biểu phí bậc thang theo Thông tư liên tịch 257/2016/TT-BTC (từ 0,05% - 0,1% giá trị hợp đồng, tối thiểu từ vài trăm nghìn đến tối đa theo khung quy định)",
-          "payer_typical": "Hai bên thỏa thuận (thông thường người mua trả)",
+          "name": "Phí công chứng hợp đồng mua bán / chuyển nhượng nhà đất",
+          "rate_description": "Thu theo biểu phí bậc thang quy định tại Điều 4 Thông tư số 257/2016/TT-BTC (sửa đổi bởi Thông tư 111/2017/TT-BTC): Dưới 50 triệu đồng: 50.000 đ; Từ 50 triệu - 100 triệu: 100.000 đ; Từ trên 100 triệu - 1 tỷ: 0,1% giá trị tài sản/hợp đồng; Từ trên 1 tỷ - 3 tỷ: 1 triệu đ + 0,06% phần vượt quá 1 tỷ; Từ trên 3 tỷ - 5 tỷ: 2,2 triệu đ + 0,05% phần vượt quá 3 tỷ; Từ trên 5 tỷ - 10 tỷ: 3,2 triệu đ + 0,04% phần vượt quá 5 tỷ; Từ trên 10 tỷ - 100 tỷ: 5,2 triệu đ + 0,02% phần vượt quá 10 tỷ; Trên 100 tỷ: 23,2 triệu đ + 0,01% phần vượt quá 100 tỷ (mức thu tối đa không quá 70 triệu đồng/hợp đồng).",
+          "payer_typical": "Hai bên tự thỏa thuận (thông thường người mua chi trả)",
+          "legal_basis": "Điều 4 Thông tư số 257/2016/TT-BTC (sửa đổi, bổ sung bởi Thông tư 111/2017/TT-BTC) của Bộ Tài chính",
           "as_of": "2026-11-26",
-          "source_url": "https://moj.gov.vn"
+          "source_url": "https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Thong-tu-257-2016-TT-BTC-muc-thu-che-do-thu-nop-quan-ly-phi-cong-chung-chung-thuc-330689.aspx"
         },
         {
           "code": "mortgage_registration_fee",
-          "name": "Phí công chứng hợp đồng thế chấp và đăng ký biện pháp bảo đảm",
-          "rate_description": "Phí công chứng hợp đồng thế chấp (theo biểu phí công chứng) + Phí đăng ký giao dịch bảo đảm tại Văn phòng Đăng ký Đất đai (khoảng 80.000 - 150.000 VND/hồ sơ)",
+          "name": "Phí công chứng hợp đồng thế chấp và lệ phí đăng ký biện pháp bảo đảm",
+          "rate_description": "Chưa có mức công bố chung thống nhất; phí công chứng hợp đồng thế chấp tính theo biểu phí công chứng tại Thông tư 257/2016/TT-BTC, còn mức thu lệ phí đăng ký biện pháp bảo đảm do HĐND từng tỉnh/thành phố quy định",
           "payer_typical": "Bên vay thế chấp",
+          "legal_basis": "Thông tư số 257/2016/TT-BTC và Nghị quyết của HĐND cấp tỉnh về phí đăng ký biện pháp bảo đảm",
           "as_of": "2026-11-26",
-          "source_url": "https://dichvucong.gov.vn"
+          "source_url": null
         }
       ]
     },
@@ -64,34 +67,38 @@
         {
           "code": "valuation_fee",
           "name": "Phí thẩm định giá tài sản bảo đảm",
-          "rate_description": "Khoảng 1.500.000 - 5.000.000 VND/bất động sản (tùy ngân hàng hoặc công ty thẩm định giá chỉ định; một số gói khuyến mại miễn phí này)",
+          "rate_description": "Chưa có mức công bố chung, tùy ngân hàng hoặc biểu phí của công ty thẩm định giá độc lập được ngân hàng chỉ định (một số gói vay ưu đãi miễn phí này)",
           "payer_typical": "Khách hàng vay vốn",
+          "legal_basis": "theo biểu phí từng ngân hàng",
           "as_of": "2026-11-26",
-          "source_url": "https://www.sbv.gov.vn"
+          "source_url": null
         },
         {
           "code": "property_insurance_fee",
-          "name": "Bảo hiểm cháy nổ / bảo hiểm công trình xây dựng",
-          "rate_description": "Khoảng 0,05% - 0,1%/năm tính trên giá trị công trình xây dựng (bắt buộc theo quy định thế chấp nhà chung cư hoặc nhà xây dựng)",
-          "payer_typical": "Khách hàng vay vốn",
+          "name": "Bảo hiểm cháy nổ / bảo hiểm công trình xây dựng nhà ở",
+          "rate_description": "Chưa có mức công bố chung thống nhất cho mọi gói vay, do doanh nghiệp bảo hiểm ấn định theo biểu phí và quy định bảo hiểm cháy nổ bắt buộc (tính trên giá trị xây dựng công trình, không bao gồm giá trị quyền sử dụng đất)",
+          "payer_typical": "Khách hàng vay thế chấp",
+          "legal_basis": "Nghị định số 136/2020/NĐ-CP và Nghị định số 67/2023/NĐ-CP về bảo hiểm cháy nổ bắt buộc",
           "as_of": "2026-11-26",
-          "source_url": "https://www.sbv.gov.vn"
+          "source_url": "https://vanban.chinhphu.vn/default.aspx?pageid=27160&docid=208726"
         },
         {
           "code": "life_credit_insurance_fee",
-          "name": "Bảo hiểm nhân thọ / bảo hiểm tiền gửi tín dụng (tùy chọn)",
-          "rate_description": "Không bắt buộc theo quy định tại Khoản 5 Điều 15 Luật Các tổ chức tín dụng 2024. Khách hàng có quyền từ chối mua bảo hiểm kèm gói vay.",
-          "payer_typical": "Tùy chọn tự nguyện của khách hàng",
+          "name": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay (tự nguyện)",
+          "rate_description": "Hoàn toàn tự nguyện, không phải điều kiện bắt buộc để duyệt khoản vay. Ngân hàng và tổ chức tín dụng không được phép gắn việc mua bảo hiểm không bắt buộc với việc cung ứng sản phẩm, dịch vụ ngân hàng dưới mọi hình thức.",
+          "payer_typical": "Tùy chọn tự nguyện của khách hàng vay",
+          "legal_basis": "Khoản 5 Điều 15 Luật Các tổ chức tín dụng 2024",
           "as_of": "2026-11-26",
-          "source_url": "https://www.sbv.gov.vn"
+          "source_url": "https://thuvienphapluat.vn/van-ban/Tien-te-Ngan-hang/Luat-Cac-to-chuc-tin-dung-2024-32-2024-QH15-562095.aspx"
         },
         {
           "code": "early_repayment_penalty_fee",
-          "name": "Phí phạt trả nợ / tất toán trước hạn",
-          "rate_description": "Thu theo % trên số tiền gốc trả trước (thường từ 0,5% đến 4,0% trong 1 - 5 năm đầu, miễn phí từ năm thứ 5 hoặc 6 trở đi tùy chính sách từng ngân hàng)",
+          "name": "Phí phạt trả nợ trước hạn (phí tất toán trước hạn)",
+          "rate_description": "Chưa có mức công bố chung thống nhất, áp dụng theo biểu phí trả nợ trước hạn cụ thể của từng ngân hàng và quy định trong từng hợp đồng tín dụng (xem chi tiết tại trường promotions.early_repayment_penalty của từng ngân hàng)",
           "payer_typical": "Khách hàng khi trả nợ trước hạn",
+          "legal_basis": "theo biểu phí từng ngân hàng",
           "as_of": "2026-11-26",
-          "source_url": "https://www.sbv.gov.vn"
+          "source_url": null
         }
       ]
     }
