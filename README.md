@@ -49,6 +49,8 @@ Bấm **Ctrl + C** để tắt tất cả. Tùy chọn:
 
 Log của từng dịch vụ nằm trong `.demo-logs/`.
 
+Demo đang chạy thì **không chạy script lần hai**: script thấy cổng 8001, 8000 hoặc 5173 đang bận sẽ báo lỗi và thoát, không đụng tới demo đang chạy. Muốn chạy lại thì bấm Ctrl + C ở cửa sổ đang chạy trước.
+
 ### Lỗi hay gặp
 | Hiện tượng | Nguyên nhân và cách xử lý |
 |---|---|
