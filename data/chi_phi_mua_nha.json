@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "updated_at": "2026-11-26",
+  "version": "1.2.0",
+  "updated_at": "2026-12-01",
   "description": "Danh mục các khoản thuế, phí và chi phí phát sinh liên quan trong quá trình mua nhà và vay vốn ngân hàng tại Việt Nam. Phục vụ chatbot giải thích chi tiết và chính xác căn cứ pháp lý, biểu phí thực tế cho khách hàng ngoài số tiền mua nhà.",
   "cost_groups": [
     {
@@ -12,9 +12,9 @@
           "name": "Thuế thu nhập cá nhân (TNCN)",
           "rate_description": "2% trên giá trị chuyển nhượng ghi trên hợp đồng công chứng (hoặc theo biểu giá tính thuế do UBND cấp tỉnh ban hành nếu giá ghi trên hợp đồng thấp hơn quy định)",
           "payer_typical": "Người bán (hoặc theo thỏa thuận giữa hai bên ghi trong hợp đồng mua bán)",
-          "legal_basis": "Khoản 5 Điều 3 và Điều 14 Luật Thuế thu nhập cá nhân 2007 (sửa đổi, bổ sung 2012)",
-          "as_of": "2026-11-26",
-          "source_url": "https://thuvienphapluat.vn/van-ban/Thue-Phi-Le-Phi/Luat-thue-thu-nhap-ca-nhan-2007-04-2007-QH12-59840.aspx"
+          "legal_basis": "Điều 14 Luật Thuế thu nhập cá nhân số 109/2025/QH15 (hiệu lực từ 01/07/2026, thay thế Luật Thuế TNCN 2007)",
+          "as_of": "2026-12-01",
+          "source_url": "https://vanban.chinhphu.vn/?pageid=27160&docid=216495"
         },
         {
           "code": "registration_fee",
@@ -43,10 +43,10 @@
         {
           "code": "notary_fee_contract",
           "name": "Phí công chứng hợp đồng mua bán / chuyển nhượng nhà đất",
-          "rate_description": "Thu theo biểu phí bậc thang quy định tại Điều 4 Thông tư số 257/2016/TT-BTC (sửa đổi bởi Thông tư 111/2017/TT-BTC): Dưới 50 triệu đồng: 50.000 đ; Từ 50 triệu - 100 triệu: 100.000 đ; Từ trên 100 triệu - 1 tỷ: 0,1% giá trị tài sản/hợp đồng; Từ trên 1 tỷ - 3 tỷ: 1 triệu đ + 0,06% phần vượt quá 1 tỷ; Từ trên 3 tỷ - 5 tỷ: 2,2 triệu đ + 0,05% phần vượt quá 3 tỷ; Từ trên 5 tỷ - 10 tỷ: 3,2 triệu đ + 0,04% phần vượt quá 5 tỷ; Từ trên 10 tỷ - 100 tỷ: 5,2 triệu đ + 0,02% phần vượt quá 10 tỷ; Trên 100 tỷ: 23,2 triệu đ + 0,01% phần vượt quá 100 tỷ (mức thu tối đa không quá 70 triệu đồng/hợp đồng).",
+          "rate_description": "Thu theo biểu phí bậc thang quy định tại Điều 4 Thông tư số 257/2016/TT-BTC (Văn bản hợp nhất 61/VBHN-BTC): Dưới 50 triệu đồng: 50.000 đ; Từ 50 triệu - 100 triệu: 100.000 đ; Từ trên 100 triệu - 1 tỷ: 0,1% giá trị tài sản/hợp đồng; Từ trên 1 tỷ - 3 tỷ: 1 triệu đ + 0,06% phần vượt quá 1 tỷ; Từ trên 3 tỷ - 5 tỷ: 2,2 triệu đ + 0,05% phần vượt quá 3 tỷ; Từ trên 5 tỷ - 10 tỷ: 3,2 triệu đ + 0,04% phần vượt quá 5 tỷ; Từ trên 10 tỷ - 100 tỷ: 5,2 triệu đ + 0,03% phần vượt quá 10 tỷ; Trên 100 tỷ: 32,2 triệu đ + 0,02% phần vượt quá 100 tỷ (mức thu tối đa không quá 70 triệu đồng/hợp đồng).",
           "payer_typical": "Hai bên tự thỏa thuận (thông thường người mua chi trả)",
-          "legal_basis": "Điều 4 Thông tư số 257/2016/TT-BTC (sửa đổi, bổ sung bởi Thông tư 111/2017/TT-BTC) của Bộ Tài chính",
-          "as_of": "2026-11-26",
+          "legal_basis": "Điều 4 Thông tư số 257/2016/TT-BTC (sửa đổi, bổ sung bởi Thông tư 111/2017/TT-BTC; Văn bản hợp nhất 61/VBHN-BTC; Thông tư 64/2025/TT-BTC không thay đổi biểu phí công chứng hợp đồng mua bán nhà đất)",
+          "as_of": "2026-12-01",
           "source_url": "https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Thong-tu-257-2016-TT-BTC-muc-thu-che-do-thu-nop-quan-ly-phi-cong-chung-chung-thuc-330689.aspx"
         },
         {
@@ -78,18 +78,18 @@
           "name": "Bảo hiểm cháy nổ / bảo hiểm công trình xây dựng nhà ở",
           "rate_description": "Chưa có mức công bố chung thống nhất cho mọi gói vay, do doanh nghiệp bảo hiểm ấn định theo biểu phí và quy định bảo hiểm cháy nổ bắt buộc (tính trên giá trị xây dựng công trình, không bao gồm giá trị quyền sử dụng đất)",
           "payer_typical": "Khách hàng vay thế chấp",
-          "legal_basis": "Nghị định số 136/2020/NĐ-CP và Nghị định số 67/2023/NĐ-CP về bảo hiểm cháy nổ bắt buộc",
-          "as_of": "2026-11-26",
-          "source_url": "https://vanban.chinhphu.vn/default.aspx?pageid=27160&docid=208726"
+          "legal_basis": "Nghị định số 105/2025/NĐ-CP (thay thế Nghị định 136/2020/NĐ-CP) và Nghị định số 67/2023/NĐ-CP về bảo hiểm cháy nổ bắt buộc",
+          "as_of": "2026-12-01",
+          "source_url": "https://vanban.chinhphu.vn/?classid=1&docid=213702&orggroupid=2&pageid=27160"
         },
         {
           "code": "life_credit_insurance_fee",
           "name": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay (tự nguyện)",
           "rate_description": "Hoàn toàn tự nguyện, không phải điều kiện bắt buộc để duyệt khoản vay. Ngân hàng và tổ chức tín dụng không được phép gắn việc mua bảo hiểm không bắt buộc với việc cung ứng sản phẩm, dịch vụ ngân hàng dưới mọi hình thức.",
           "payer_typical": "Tùy chọn tự nguyện của khách hàng vay",
-          "legal_basis": "Khoản 5 Điều 15 Luật Các tổ chức tín dụng 2024",
-          "as_of": "2026-11-26",
-          "source_url": "https://thuvienphapluat.vn/van-ban/Tien-te-Ngan-hang/Luat-Cac-to-chuc-tin-dung-2024-32-2024-QH15-562095.aspx"
+          "legal_basis": "Khoản 5 Điều 15 Luật Các tổ chức tín dụng số 32/2024/QH15",
+          "as_of": "2026-12-01",
+          "source_url": "https://congbao.chinhphu.vn/van-ban/van-ban-hop-nhat-so-100-vbhn-vpqh-469442.htm"
         },
         {
           "code": "early_repayment_penalty_fee",

@@ -21,13 +21,13 @@
         "adjustment_frequency_months": 3,
         "rate_options": [],
         "floating_reference": {
-          "reference_name": "Lãi suất tiền gửi tiết kiệm cá nhân 12 tháng trả sau (VND)",
-          "reference_rate_percent": 4.6,
-          "margin_min_percent": 3.0,
-          "margin_max_percent": 3.5,
-          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm 12 tháng trả sau + Biên độ 3,0% - 3,5%/năm",
-          "as_of": "2024-04-01",
-          "source_url": "https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-Tien-ich/Ty-gia-Lai-suat"
+          "reference_name": "Lãi suất tiền gửi tiết kiệm cá nhân tại quầy 12 tháng trả lãi sau (VND)",
+          "reference_rate_percent": 5.4,
+          "margin_min_percent": null,
+          "margin_max_percent": null,
+          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm cá nhân tại quầy 12 tháng trả lãi sau (5,40%/năm, cập nhật lúc 10:01 ngày 01/12/2026) + Biên độ theo hợp đồng tín dụng. Trang biểu lãi suất chính thức không công bố biên độ cho vay mua nhà nên margin_min_percent và margin_max_percent để null.",
+          "as_of": "2026-12-01",
+          "source_url": "https://www.vietcombank.com.vn/vi-VN/KHCN/Cong-cu-Tien-ich/KHCN---Lai-suat"
         }
       },
       "promotions": {
@@ -111,12 +111,12 @@
           }
         ],
         "floating_reference": {
-          "reference_name": "Lãi suất tiền gửi tiết kiệm cá nhân 24 tháng trả sau (VND)",
-          "reference_rate_percent": 4.7,
-          "margin_min_percent": 3.5,
+          "reference_name": "Lãi suất tiền gửi tiết kiệm cá nhân tại quầy 24 tháng trả lãi sau (VND)",
+          "reference_rate_percent": 5.5,
+          "margin_min_percent": null,
           "margin_max_percent": null,
-          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm 24 tháng trả sau + Biên độ từ 3,5%/năm (nguồn chỉ công bố mức sàn từ 3,5%/năm, trần để null)",
-          "as_of": "2024-03-30",
+          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm cá nhân tại quầy 24 tháng trả lãi sau (5,5%/năm; kỳ hạn 12 tháng là 5,4%/năm) + Biên độ theo hợp đồng tín dụng. Trang không ghi ngày hiệu lực (as_of lấy ngày rà soát 2026-12-01) và không công bố biên độ cho vay mua nhà nên margin_min_percent và margin_max_percent để null.",
+          "as_of": "2026-12-01",
           "source_url": "https://bidv.com.vn/vn/tra-cuu-lai-suat"
         }
       },
@@ -185,13 +185,13 @@
         "adjustment_frequency_months": 3,
         "rate_options": [],
         "floating_reference": {
-          "reference_name": "Lãi suất cơ sở chuẩn Techcombank cho vay bất động sản cá nhân",
-          "reference_rate_percent": 7.5,
-          "margin_min_percent": 3.0,
-          "margin_max_percent": 4.0,
-          "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở Techcombank theo kỳ hạn + Biên độ 3,0% - 4,0%/năm",
-          "as_of": "2024-06-01",
-          "source_url": "https://techcombank.com/cong-cu-tien-ich/bieu-phi-lai-suat"
+          "reference_name": "Lãi suất cơ sở chuẩn Techcombank áp dụng cho vay mua bất động sản (VND)",
+          "reference_rate_percent": 9.0,
+          "margin_min_percent": null,
+          "margin_max_percent": null,
+          "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở chuẩn Techcombank (9,00%/năm, áp dụng chung cho các kỳ hạn ngắn, trung và dài hạn theo biểu hiệu lực 15/09/2026) + Biên độ đã ký trên hợp đồng tín dụng. Biểu lãi suất cơ sở không công bố con số biên độ cụ thể nên margin_min_percent và margin_max_percent để null.",
+          "as_of": "2026-09-15",
+          "source_url": "https://techcombank.com/content/dam/techcombank/public-site/documents/lai-suat-co-so-cho-vay-1409.pdf"
         }
       },
       "promotions": {
@@ -259,13 +259,13 @@
         "adjustment_frequency_months": 3,
         "rate_options": [],
         "floating_reference": {
-          "reference_name": "Lãi suất tiền gửi tiết kiệm cá nhân 12 tháng trả sau (VND)",
-          "reference_rate_percent": 4.7,
-          "margin_min_percent": 3.5,
-          "margin_max_percent": 4.0,
-          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm 12 tháng trả sau + Biên độ 3,5% - 4,0%/năm",
-          "as_of": "2024-04-16",
-          "source_url": "https://www.vietinbank.vn/ca-nhan/bieu-phi-lai-suat/lai-suat"
+          "reference_name": "Lãi suất tiền gửi tiết kiệm cá nhân tại quầy 12 tháng trả lãi sau (VND)",
+          "reference_rate_percent": 5.4,
+          "margin_min_percent": null,
+          "margin_max_percent": null,
+          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm cá nhân tại quầy 12 tháng trả lãi sau (5,4%/năm; kỳ hạn từ 24 tháng trở lên là 5,5%/năm) + Biên độ theo hợp đồng tín dụng. Trang không ghi ngày hiệu lực (as_of lấy ngày rà soát 2026-12-01) và không công bố biên độ cho vay mua nhà nên margin_min_percent và margin_max_percent để null.",
+          "as_of": "2026-12-01",
+          "source_url": "https://www.vietinbank.vn/ca-nhan/cong-cu-tien-ich/lai-suat-khcn"
         }
       },
       "promotions": {
@@ -334,13 +334,13 @@
         "adjustment_frequency_months": 6,
         "rate_options": [],
         "floating_reference": {
-          "reference_name": "Lãi suất tiền gửi tiết kiệm cá nhân 12 tháng trả sau (VND)",
-          "reference_rate_percent": 4.7,
-          "margin_min_percent": 3.0,
-          "margin_max_percent": 3.5,
-          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm 12 tháng trả sau + Biên độ 3,0% - 3,5%/năm",
-          "as_of": "2024-03-15",
-          "source_url": "https://www.agribank.com.vn/vn/lai-suat-cho-vay-agribank/"
+          "reference_name": "Lãi suất tiền gửi tiết kiệm cá nhân tại quầy 12 tháng trả lãi sau (VND)",
+          "reference_rate_percent": 5.4,
+          "margin_min_percent": null,
+          "margin_max_percent": null,
+          "formula_description": "Lãi suất thả nổi = Lãi suất tiền gửi tiết kiệm cá nhân 12 tháng trả lãi sau (5,4%/năm; kỳ hạn 24 tháng là 5,5%/năm) + Biên độ theo hợp đồng tín dụng. Trang không ghi ngày hiệu lực (as_of lấy ngày rà soát 2026-12-01) và không công bố biên độ cho vay mua nhà nên margin_min_percent và margin_max_percent để null.",
+          "as_of": "2026-12-01",
+          "source_url": "https://www.agribank.com.vn/vn/lai-suat-tien-gui"
         }
       },
       "promotions": {
@@ -422,13 +422,13 @@
         "adjustment_frequency_months": 3,
         "rate_options": [],
         "floating_reference": {
-          "reference_name": "Lãi suất cơ sở MB áp dụng cho khách hàng cá nhân vay trung dài hạn",
-          "reference_rate_percent": 7.8,
-          "margin_min_percent": 3.2,
+          "reference_name": "Lãi suất tham chiếu cho vay KHCN (VND) – kỳ hạn trên 120 tháng (giải ngân từ 01/03/2025)",
+          "reference_rate_percent": 9.5,
+          "margin_min_percent": null,
           "margin_max_percent": null,
-          "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở MB Bank + Biên độ từ 3,2%/năm (nguồn chỉ công bố mức sàn từ 3,2%/năm, trần để null)",
-          "as_of": "2024-01-01",
-          "source_url": "https://www.mbbank.com.vn/bieu-phi-lai-suat"
+          "formula_description": "Lãi suất thả nổi = Lãi suất tham chiếu cho vay KHCN MB Bank hiệu lực 29/11/2026 (9,50%/năm cho khoản vay trên 120 tháng; các kỳ hạn T<=12T: 8,50%, 12-60T: 8,80%, 60-120T: 9,30%, điều chỉnh 3 tháng/lần) + Biên độ theo hợp đồng tín dụng. Biểu lãi suất không công bố biên độ cho vay mua nhà nên margin_min_percent và margin_max_percent để null.",
+          "as_of": "2026-11-29",
+          "source_url": "https://www.mbbank.com.vn/ho-tro/bieu-lai-suat"
         }
       },
       "promotions": {
@@ -496,13 +496,13 @@
         "adjustment_frequency_months": 3,
         "rate_options": [],
         "floating_reference": {
-          "reference_name": "Lãi suất cơ sở VPBank áp dụng cho khoản vay thế chấp bất động sản cá nhân",
-          "reference_rate_percent": 8.0,
-          "margin_min_percent": 3.0,
-          "margin_max_percent": 4.0,
-          "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở VPBank + Biên độ 3,0% - 4,0%/năm",
-          "as_of": "2023-10-16",
-          "source_url": "https://www.vpbank.com.vn/bieu-phi-va-lai-suat"
+          "reference_name": "Lãi suất cơ sở / tham chiếu cho vay mua nhà có TSBĐ KHCN (chưa công bố trên trang nguồn)",
+          "reference_rate_percent": null,
+          "margin_min_percent": null,
+          "margin_max_percent": null,
+          "formula_description": "Mục Lãi suất tham chiếu KHCN trên cổng Tài liệu biểu mẫu VPBank hiện chỉ công bố biểu lãi suất tham chiếu cho vay không có TSBĐ (hiệu lực 13/11/2026), không công bố lãi suất cơ sở/tham chiếu hay biên độ cho vay mua nhà có TSBĐ; do đó reference_rate_percent và biên độ để null theo nguyên tắc không ước lượng.",
+          "as_of": "2026-12-01",
+          "source_url": "https://www.vpbank.com.vn/tai-lieu-bieu-mau?path=%2Ftai-lieu-bieu-mau%2Flai-suat-tham-chieu%2Fkhach-hang-ca-nhan&category=%2Ftai-lieu-bieu-mau%2Flai-suat-tham-chieu"
         }
       },
       "promotions": {
@@ -580,13 +580,13 @@
         "adjustment_frequency_months": 3,
         "rate_options": [],
         "floating_reference": {
-          "reference_name": "Lãi suất cơ sở ACB kỳ hạn 12 tháng áp dụng cho vay cá nhân",
-          "reference_rate_percent": 7.6,
-          "margin_min_percent": 3.0,
-          "margin_max_percent": 3.8,
-          "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở ACB kỳ hạn 12 tháng + Biên độ 3,0% - 3,8%/năm",
-          "as_of": "2024-01-02",
-          "source_url": "https://acb.com.vn/ty-gia-lai-suat"
+          "reference_name": "Lãi suất cơ sở (LSCS) ACB áp dụng toàn hệ thống",
+          "reference_rate_percent": 9.5,
+          "margin_min_percent": null,
+          "margin_max_percent": null,
+          "formula_description": "Lãi suất thả nổi = Lãi suất cơ sở (LSCS) toàn hệ thống ACB (9,50%/năm, áp dụng từ ngày 01/10/2026) + Biên độ theo hợp đồng tín dụng. Trang biểu lãi suất chính thức không công bố biên độ cho vay mua nhà nên margin_min_percent và margin_max_percent để null.",
+          "as_of": "2026-10-01",
+          "source_url": "https://acb.com.vn/lai-suat-tien-gui"
         }
       },
       "promotions": {
