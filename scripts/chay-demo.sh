@@ -24,6 +24,7 @@ done
 
 PIDS=()
 DA_DON=0
+DA_BAT_DB=0  # 1 khi chính lần chạy này đã bật database (issue #80)
 
 buoc() { printf '\n==> %s\n' "$1"; }
 loi() { printf '\n[LỖI] %s\n' "$1" >&2; }
@@ -39,17 +40,26 @@ tat_tien_trinh() {
   fi
 }
 
+# Chỉ tắt những gì chính lần chạy này đã bật. Thoát ở bước kiểm tra (cổng bận, thiếu .env...)
+# thì không đụng tới gì, để không tắt nhầm database của demo khác đang chạy (issue #80).
 don_dep() {
   [ "$DA_DON" = 1 ] && return
   DA_DON=1
+  [ "${#PIDS[@]}" = 0 ] && [ "$DA_BAT_DB" = 0 ] && return
   buoc "Đang tắt demo"
   for pid in "${PIDS[@]}"; do tat_tien_trinh "$pid"; done
-  if [ "$GIU_DB" = 0 ]; then
-    (cd "$ROOT/ai_service" && docker compose stop db >/dev/null 2>&1) && echo "Đã tắt database."
-  else
-    echo "Database vẫn chạy (--giu-db). Tắt bằng: cd ai_service && docker compose stop db"
+  if [ "$DA_BAT_DB" = 1 ]; then
+    if [ "$GIU_DB" = 0 ]; then
+      (cd "$ROOT/ai_service" && docker compose stop db >/dev/null 2>&1) && echo "Đã tắt database."
+    else
+      echo "Database vẫn chạy (--giu-db). Tắt bằng: cd ai_service && docker compose stop db"
+    fi
   fi
-  echo "Đã tắt dịch vụ AI, backend và giao diện."
+  if [ "${#PIDS[@]}" = 3 ]; then
+    echo "Đã tắt dịch vụ AI, backend và giao diện."
+  elif [ "${#PIDS[@]}" -gt 0 ]; then
+    echo "Đã tắt các dịch vụ đã bật."
+  fi
 }
 trap don_dep EXIT
 trap 'exit 130' INT TERM
@@ -86,7 +96,7 @@ if [ ! -f "$ROOT/ai_service/.env" ]; then
 fi
 for port in 8001 8000 5173; do
   if cong_dang_dung "$port"; then
-    loi "Cổng $port đang có chương trình khác chạy (có thể là demo cũ chưa tắt). Tắt nó trước rồi chạy lại."
+    loi "Cổng $port đang có chương trình khác chạy (có thể là demo khác đang chạy). Demo đang chạy thì dùng luôn, không cần chạy lần hai; muốn chạy lại thì tắt nó trước."
     exit 1
   fi
 done
@@ -111,6 +121,7 @@ for ((i = 0; i < 90; i++)); do
   sleep 2
 done
 [ "$DB_OK" = 1 ] || { loi "Không bật được database. Xem .demo-logs/db.log"; tail -n 10 "$LOGS/db.log" >&2; exit 1; }
+DA_BAT_DB=1
 for ((i = 0; i < 60; i++)); do
   (cd "$ROOT/ai_service" && docker compose ps db --format '{{.Status}}' 2>/dev/null | grep -q healthy) && break
   sleep 2
