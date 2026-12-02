@@ -218,6 +218,17 @@ def is_valid_url(url_str: str) -> bool:
     return isinstance(url_str, str) and bool(URL_REGEX.match(url_str.strip()))
 
 
+def check_as_of_staleness(as_of_str: str, label: str, warnings: List[str], max_days: int = 180) -> None:
+    """Cảnh báo nếu ngày as_of cũ hơn 6 tháng (180 ngày)."""
+    if not is_valid_date(as_of_str):
+        return
+    days_old = (datetime.now().date() - datetime.strptime(as_of_str, "%Y-%m-%d").date()).days
+    if days_old > max_days:
+        warnings.append(
+            f"{label} có as_of ({as_of_str}) đã cũ hơn 6 tháng (cách nay {days_old} ngày); nên rà soát lại nguồn."
+        )
+
+
 def validate_with_jsonschema(data: Any) -> List[str]:
     """Kiểm tra dữ liệu qua thư viện jsonschema nếu có."""
     errors: List[str] = []
@@ -348,6 +359,8 @@ def validate_business_rules(data: Dict[str, Any]) -> Tuple[List[str], List[str]]
                     as_of_val = fref.get("as_of")
                     if as_of_val and not is_valid_date(as_of_val):
                         errors.append(f"{prefix} 'floating_reference.as_of' ('{as_of_val}') không đúng định dạng YYYY-MM-DD")
+                    elif as_of_val:
+                        check_as_of_staleness(as_of_val, f"{prefix} floating_reference", warnings)
                     f_url = fref.get("source_url")
                     if f_url and not is_valid_url(f_url):
                         errors.append(f"{prefix} 'floating_reference.source_url' ('{f_url}') không phải URL hợp lệ")
@@ -425,8 +438,81 @@ def validate_business_rules(data: Dict[str, Any]) -> Tuple[List[str], List[str]]
                                     errors.append(f"{prefix} Bậc phí #{t_idx + 1} thiếu trường '{f}'")
             else:
                 errors.append(f"{prefix} 'promotions.early_repayment_penalty' phải là object")
+
+            # Kiểm tra promotions.offers[] (Phần B)
+            offers = promotions.get("offers")
+            if offers is not None:
+                if not isinstance(offers, list):
+                    errors.append(f"{prefix} 'promotions.offers' phải là danh sách (array)")
+                else:
+                    for o_idx, offer in enumerate(offers):
+                        o_label = f"{prefix} promotions.offers[{o_idx}]"
+                        if not isinstance(offer, dict):
+                            errors.append(f"{o_label} phải là object")
+                            continue
+                        for req_o in ["name", "conditions", "target", "as_of", "source_url"]:
+                            if not isinstance(offer.get(req_o), str) or not offer[req_o].strip():
+                                errors.append(f"{o_label} thiếu hoặc rỗng trường '{req_o}'")
+                        o_rate = offer.get("rate")
+                        if o_rate is not None and (not isinstance(o_rate, (int, float)) or o_rate < 0):
+                            errors.append(f"{o_label}.rate phải là số >= 0 hoặc null")
+                        o_months = offer.get("months")
+                        if o_months is not None and (not isinstance(o_months, int) or isinstance(o_months, bool) or o_months < 1):
+                            errors.append(f"{o_label}.months phải là số nguyên >= 1 hoặc null")
+                        o_as_of = offer.get("as_of")
+                        if o_as_of and not is_valid_date(o_as_of):
+                            errors.append(f"{o_label}.as_of ('{o_as_of}') không đúng định dạng YYYY-MM-DD")
+                        elif o_as_of:
+                            check_as_of_staleness(o_as_of, o_label, warnings)
+                        o_url = offer.get("source_url")
+                        if o_url and not is_valid_url(o_url):
+                            errors.append(f"{o_label}.source_url ('{o_url}') không phải URL hợp lệ")
         else:
             errors.append(f"{prefix} 'promotions' phải là object")
+
+        # Kiểm tra nhóm fees (Phần B)
+        fees = bank.get("fees")
+        if fees is not None:
+            if not isinstance(fees, dict):
+                errors.append(f"{prefix} 'fees' phải là object")
+            else:
+                for fee_key in ["valuation_fee", "late_payment_fee", "insurance"]:
+                    f_obj = fees.get(fee_key)
+                    if not isinstance(f_obj, dict):
+                        errors.append(f"{prefix} fees.{fee_key} bắt buộc và phải là object")
+                        continue
+                    f_as_of = f_obj.get("as_of")
+                    if not f_as_of or not is_valid_date(f_as_of):
+                        errors.append(f"{prefix} fees.{fee_key}.as_of ('{f_as_of}') thiếu hoặc sai định dạng YYYY-MM-DD")
+                    else:
+                        check_as_of_staleness(f_as_of, f"{prefix} fees.{fee_key}", warnings)
+                    f_url = f_obj.get("source_url")
+                    if not f_url or not is_valid_url(f_url):
+                        errors.append(f"{prefix} fees.{fee_key}.source_url ('{f_url}') thiếu hoặc không hợp lệ")
+                if isinstance(fees.get("valuation_fee"), dict):
+                    if not isinstance(fees["valuation_fee"].get("amount_description"), str):
+                        errors.append(f"{prefix} fees.valuation_fee.amount_description phải là chuỗi")
+                    amt = fees["valuation_fee"].get("amount_vnd")
+                    if amt is not None and (not isinstance(amt, (int, float)) or amt < 0):
+                        errors.append(f"{prefix} fees.valuation_fee.amount_vnd phải là số >= 0 hoặc null")
+                if isinstance(fees.get("late_payment_fee"), dict):
+                    if not isinstance(fees["late_payment_fee"].get("rate_description"), str):
+                        errors.append(f"{prefix} fees.late_payment_fee.rate_description phải là chuỗi")
+                    rp = fees["late_payment_fee"].get("rate_percent")
+                    if rp is not None and (not isinstance(rp, (int, float)) or rp < 0):
+                        errors.append(f"{prefix} fees.late_payment_fee.rate_percent phải là số >= 0 hoặc null")
+                if isinstance(fees.get("insurance"), dict):
+                    for ik in ["mandatory", "optional", "rate_description"]:
+                        if not isinstance(fees["insurance"].get(ik), str) or not fees["insurance"][ik].strip():
+                            errors.append(f"{prefix} fees.insurance.{ik} bắt buộc và phải là chuỗi không rỗng")
+
+        # Kiểm tra eligibility.required_documents (Phần B)
+        elig = bank.get("eligibility", {})
+        if isinstance(elig, dict):
+            req_docs = elig.get("required_documents")
+            if req_docs is not None:
+                if not isinstance(req_docs, list) or not all(isinstance(x, str) and x.strip() for x in req_docs):
+                    errors.append(f"{prefix} 'eligibility.required_documents' phải là danh sách chuỗi không rỗng")
 
     return errors, warnings
 
@@ -494,6 +580,122 @@ def check_banks_file(file_path: Path) -> bool:
     return True
 
 
+def check_chi_phi_mua_nha_file(file_path: Path) -> bool:
+    """Kiểm tra tính hợp lệ của data/chi_phi_mua_nha.json."""
+    print(f"\n=== ĐANG KIỂM TRA FILE: {file_path.resolve()} ===")
+    if not file_path.exists():
+        print(f"[LỖI] Không tìm thấy file: {file_path}")
+        return False
+    try:
+        with file_path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception as exc:
+        print(f"[LỖI] Không thể đọc JSON: {exc}")
+        return False
+
+    errors: List[str] = []
+    warnings: List[str] = []
+    for req in ["version", "updated_at", "description", "cost_groups"]:
+        if req not in data:
+            errors.append(f"[Root] Thiếu trường '{req}'")
+    if data.get("updated_at") and not is_valid_date(data["updated_at"]):
+        errors.append(f"[Root] updated_at ('{data['updated_at']}') không hợp lệ")
+
+    total_items = 0
+    for g_idx, group in enumerate(data.get("cost_groups", [])):
+        if not isinstance(group, dict):
+            errors.append(f"cost_groups[{g_idx}] phải là object")
+            continue
+        for i_idx, item in enumerate(group.get("items", [])):
+            total_items += 1
+            iprefix = f"[{item.get('code', f'item_{i_idx}')}]"
+            for req_i in ["code", "name", "rate_description", "payer_typical", "legal_basis", "as_of"]:
+                if not isinstance(item.get(req_i), str) or not item[req_i].strip():
+                    errors.append(f"{iprefix} thiếu hoặc rỗng '{req_i}'")
+            as_of = item.get("as_of")
+            if as_of and not is_valid_date(as_of):
+                errors.append(f"{iprefix} as_of ('{as_of}') không đúng YYYY-MM-DD")
+            elif as_of:
+                check_as_of_staleness(as_of, iprefix, warnings)
+            s_url = item.get("source_url")
+            if s_url is not None and not is_valid_url(s_url):
+                errors.append(f"{iprefix} source_url ('{s_url}') không hợp lệ")
+
+    if warnings:
+        print("\n[CẢNH BÁO]:")
+        for w in warnings:
+            print(f"  * {w}")
+    if errors:
+        print(f"[THẤT BẠI] Tìm thấy {len(errors)} lỗi:")
+        for e in errors:
+            print(f"  - {e}")
+        return False
+    print(f"[THÀNH CÔNG] chi_phi_mua_nha.json hợp lệ! (Phiên bản {data.get('version')}, {total_items} khoản chi phí)")
+    return True
+
+
+def check_nguong_tham_khao_file(file_path: Path) -> bool:
+    """Kiểm tra tính hợp lệ của data/nguong_tham_khao.json."""
+    print(f"\n=== ĐANG KIỂM TRA FILE: {file_path.resolve()} ===")
+    if not file_path.exists():
+        print(f"[LỖI] Không tìm thấy file: {file_path}")
+        return False
+    try:
+        with file_path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception as exc:
+        print(f"[LỖI] Không thể đọc JSON: {exc}")
+        return False
+
+    errors: List[str] = []
+    warnings: List[str] = []
+    for req in ["version", "updated_at", "description", "thresholds"]:
+        if req not in data:
+            errors.append(f"[Root] Thiếu trường '{req}'")
+    if data.get("updated_at") and not is_valid_date(data["updated_at"]):
+        errors.append(f"[Root] updated_at ('{data['updated_at']}') không hợp lệ")
+
+    thresholds = data.get("thresholds", {})
+    if not isinstance(thresholds, dict):
+        errors.append("[Root] 'thresholds' phải là object")
+    else:
+        for req_t in ["dti", "ltv", "equity_ratio", "emergency_fund", "stress_test"]:
+            if req_t not in thresholds:
+                errors.append(f"[thresholds] Thiếu nhóm '{req_t}'")
+        for key, obj in thresholds.items():
+            if not isinstance(obj, dict):
+                errors.append(f"[thresholds.{key}] phải là object")
+                continue
+            for rf in ["name", "unit", "basis", "as_of"]:
+                if not isinstance(obj.get(rf), str) or not obj[rf].strip():
+                    errors.append(f"[thresholds.{key}] thiếu hoặc rỗng '{rf}'")
+            as_of = obj.get("as_of")
+            if as_of and not is_valid_date(as_of):
+                errors.append(f"[thresholds.{key}] as_of ('{as_of}') không đúng YYYY-MM-DD")
+            elif as_of:
+                check_as_of_staleness(as_of, f"[thresholds.{key}]", warnings)
+            s_url = obj.get("source_url")
+            if s_url is not None and not is_valid_url(s_url):
+                errors.append(f"[thresholds.{key}] source_url ('{s_url}') không hợp lệ")
+        st = thresholds.get("stress_test", {})
+        if isinstance(st, dict):
+            scenarios = st.get("scenarios", [])
+            if not isinstance(scenarios, list) or len(scenarios) < 2:
+                errors.append("[thresholds.stress_test] phải có ít nhất 2 kịch bản (+2% và +4%)")
+
+    if warnings:
+        print("\n[CẢNH BÁO]:")
+        for w in warnings:
+            print(f"  * {w}")
+    if errors:
+        print(f"[THẤT BẠI] Tìm thấy {len(errors)} lỗi:")
+        for e in errors:
+            print(f"  - {e}")
+        return False
+    print(f"[THÀNH CÔNG] nguong_tham_khao.json hợp lệ! (Phiên bản {data.get('version')}, {len(thresholds)} nhóm ngưỡng)")
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Kiểm tra schema và tính hợp lệ của dữ liệu ngân hàng")
     parser.add_argument(
@@ -510,8 +712,17 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    target_file = Path(args.file_flag if args.file_flag else args.file)
+    target_str = args.file_flag if args.file_flag else args.file
+    target_file = Path(target_str)
     success = check_banks_file(target_file)
+
+    # Nếu chạy mặc định với data/banks_sample.json, kiểm tra luôn 2 file bổ trợ Phần B
+    if target_str.replace("\\", "/") == "data/banks_sample.json":
+        base_dir = target_file.parent
+        ok_chi_phi = check_chi_phi_mua_nha_file(base_dir / "chi_phi_mua_nha.json")
+        ok_nguong = check_nguong_tham_khao_file(base_dir / "nguong_tham_khao.json")
+        success = success and ok_chi_phi and ok_nguong
+
     return 0 if success else 1
 
 

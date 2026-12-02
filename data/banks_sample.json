@@ -1,7 +1,7 @@
 {
-  "version": "1.4.0",
-  "updated_at": "2026-11-16",
-  "description": "Dữ liệu chuẩn hóa về các sản phẩm vay mua nhà tại 8 ngân hàng thương mại Việt Nam (Vietcombank, BIDV, Techcombank, VietinBank, Agribank, MB Bank, VPBank, ACB). Rà soát nguồn chính thức ngày 2026-11-16; cập nhật phiên bản 1.4.0 ngày 26/11/2026 (Phần B): bổ sung trường floating_reference (lãi suất tham chiếu, biên độ, công thức, ngày hiệu lực as_of và source_url) cho 8 ngân hàng hỗ trợ tra cứu và tính toán lãi sau ưu đãi.",
+  "version": "1.5.0",
+  "updated_at": "2026-12-02",
+  "description": "Dữ liệu chuẩn hóa về các sản phẩm vay mua nhà tại 8 ngân hàng thương mại Việt Nam (Vietcombank, BIDV, Techcombank, VietinBank, Agribank, MB Bank, VPBank, ACB). Cập nhật phiên bản 1.5.0 ngày 02/12/2026 (hoàn thành Phần B - Issue #54): bổ sung floating_reference, promotions.offers[], nhóm fees (thẩm định tài sản, trả chậm, bảo hiểm), và danh sách hồ sơ yêu cầu (eligibility.required_documents) kèm as_of và source_url đối chiếu trực tiếp từ website ngân hàng.",
   "banks": [
     {
       "id": "vietcombank",
@@ -43,6 +43,17 @@
           "Miễn phí duy trì dịch vụ VCB Digibank",
           "Tặng tài khoản số đẹp theo ngày sinh/số điện thoại",
           "Ưu đãi hạn mức phát hành thẻ tín dụng quốc tế"
+        ],
+        "offers": [
+          {
+            "name": "Chương trình cho vay Nhà Mới An Cư",
+            "rate": 9.0,
+            "months": 12,
+            "conditions": "Áp dụng hợp đồng ký mới từ 14/10/2026 đến hết 31/03/2027 hoặc khi hết quy mô 20.000 tỷ đồng; mua nhà ở đã có Giấy chứng nhận tại dự án BĐS do Vietcombank lựa chọn ở Hà Nội, TP.HCM và một số tỉnh, thành lân cận; tối đa 100% giá trị căn nhà, kỳ hạn tối đa 35 năm.",
+            "target": "Khách hàng cá nhân mua nhà ở tại dự án liên kết đã có Giấy chứng nhận",
+            "as_of": "2026-10-15",
+            "source_url": "https://www.vietcombank.com.vn/vi-VN/KHCN/Truy-cap-nhanh/Tin-noi-bat/Articles/2026/10/15/Nha-moi-an-cu"
+          }
         ]
       },
       "loan_limit": {
@@ -68,14 +79,37 @@
           "Có nguồn thu nhập ổn định và đủ khả năng tài chính để trả nợ gốc và lãi",
           "Không có lịch sử nợ xấu tại CIC tại thời điểm thẩm định",
           "Vốn tự có tham gia tối thiểu 30% giá trị phương án mua nhà"
-        ]
+        ],
+        "required_documents": [],
+        "documents_note": "Trang thông báo chương trình Nhà Mới An Cư không liệt kê danh sách hồ sơ chi tiết (chỉ nêu hồ sơ gọn, xét duyệt nhanh và hướng dẫn liên hệ chi nhánh). (Nguon: https://www.vietcombank.com.vn/vi-VN/KHCN/Truy-cap-nhanh/Tin-noi-bat/Articles/2026/10/15/Nha-moi-an-cu, ra soat 2026-12-02)"
       },
       "repayment_methods": [
         "reducing_balance",
         "annuity"
       ],
-      "last_updated": "2026-11-16",
-      "disclaimer": "Lãi suất 9,0%/năm trong 12 tháng đầu, kỳ hạn tối đa 35 năm và hạn mức đến 100% được công bố cho chương trình Nhà Mới An Cư áp dụng với nhà đã có Giấy chứng nhận tại dự án Vietcombank lựa chọn. Nguồn không công bố lãi suất sau ưu đãi hoặc biểu phí trả nợ trước hạn; các trường đó để null/rỗng. Xác nhận điều kiện với Vietcombank."
+      "last_updated": "2026-12-02",
+      "disclaimer": "Lãi suất 9,0%/năm trong 12 tháng đầu, kỳ hạn tối đa 35 năm và hạn mức đến 100% được công bố cho chương trình Nhà Mới An Cư áp dụng với nhà đã có Giấy chứng nhận tại dự án Vietcombank lựa chọn. Nguồn không công bố lãi suất sau ưu đãi hoặc biểu phí trả nợ trước hạn; các trường đó để null/rỗng. Xác nhận điều kiện với Vietcombank.",
+      "fees": {
+        "valuation_fee": {
+          "amount_description": "Chưa công bố mức phí thẩm định tài sản trên trang sản phẩm.",
+          "amount_vnd": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.vietcombank.com.vn/vi-VN/KHCN/Truy-cap-nhanh/Tin-noi-bat/Articles/2026/10/15/Nha-moi-an-cu"
+        },
+        "late_payment_fee": {
+          "rate_description": "Chưa công bố mức phí/lãi phạt chậm trả trên trang sản phẩm (áp dụng theo hợp đồng tín dụng).",
+          "rate_percent": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.vietcombank.com.vn/vi-VN/KHCN/Truy-cap-nhanh/Tin-noi-bat/Articles/2026/10/15/Nha-moi-an-cu"
+        },
+        "insurance": {
+          "mandatory": "Chưa công bố quy định bảo hiểm bắt buộc riêng trên trang sản phẩm (áp dụng theo quy định pháp luật hiện hành đối với tài sản thuộc danh mục bắt buộc bảo hiểm cháy, nổ và thỏa thuận hợp đồng tín dụng).",
+          "optional": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay là tự nguyện theo Khoản 5 Điều 15 Luật Các tổ chức tín dụng số 32/2024/QH15.",
+          "rate_description": "Chưa công bố mức phí bảo hiểm cụ thể trên trang sản phẩm.",
+          "as_of": "2026-12-02",
+          "source_url": "https://www.vietcombank.com.vn/vi-VN/KHCN/Truy-cap-nhanh/Tin-noi-bat/Articles/2026/10/15/Nha-moi-an-cu"
+        }
+      }
     },
     {
       "id": "bidv",
@@ -133,6 +167,35 @@
           "Áp dụng cho khách hàng cá nhân chưa có dư nợ vay mua nhà tại BIDV",
           "Miễn phí chuyển tiền trọn đời trên BIDV SmartBanking",
           "Ưu đãi giảm phí bảo hiểm nhà tư nhân"
+        ],
+        "offers": [
+          {
+            "name": "Gói vay ưu đãi Ngôi nhà đầu tiên - Kỳ hạn ưu đãi 12 tháng",
+            "rate": 9.0,
+            "months": 12,
+            "conditions": "Thời hạn vay tối thiểu 36 tháng; chưa có khoản vay mua nhà tại BIDV; tối đa 01 khoản vay ưu đãi tính chung cho cả hai vợ chồng.",
+            "target": "Khách hàng cá nhân mua nhà ở, nhận chuyển nhượng đất ở hoặc trả nợ trước hạn tại TCTD khác",
+            "as_of": "2026-09-17",
+            "source_url": "https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan"
+          },
+          {
+            "name": "Gói vay ưu đãi Ngôi nhà đầu tiên - Kỳ hạn ưu đãi 18 tháng",
+            "rate": 9.5,
+            "months": 18,
+            "conditions": "Thời hạn vay tối thiểu 60 tháng; chưa có khoản vay mua nhà tại BIDV; tối đa 01 khoản vay ưu đãi tính chung cho cả hai vợ chồng.",
+            "target": "Khách hàng cá nhân mua nhà ở, nhận chuyển nhượng đất ở hoặc trả nợ trước hạn tại TCTD khác",
+            "as_of": "2026-09-17",
+            "source_url": "https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan"
+          },
+          {
+            "name": "Gói vay ưu đãi Ngôi nhà đầu tiên - Kỳ hạn ưu đãi 24 tháng",
+            "rate": 10.0,
+            "months": 24,
+            "conditions": "Thời hạn vay tối thiểu 60 tháng; chưa có khoản vay mua nhà tại BIDV; tối đa 01 khoản vay ưu đãi tính chung cho cả hai vợ chồng.",
+            "target": "Khách hàng cá nhân mua nhà ở, nhận chuyển nhượng đất ở hoặc trả nợ trước hạn tại TCTD khác",
+            "as_of": "2026-09-17",
+            "source_url": "https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan"
+          }
         ]
       },
       "loan_limit": {
@@ -158,14 +221,37 @@
           "Khách hàng cá nhân không có khoản vay mục đích mua nhà ở tại BIDV tại thời điểm vay (đối với gói Ngôi nhà đầu tiên)",
           "Có phương án vay vốn khả thi, nguồn thu nhập chứng minh trả nợ đầy đủ",
           "Lịch sử tín dụng CIC không có nợ xấu"
-        ]
+        ],
+        "required_documents": [],
+        "documents_note": "Trang giới thiệu Gói Ngôi nhà đầu tiên không công bố danh sách hồ sơ chi tiết; khách hàng liên hệ chi nhánh BIDV hoặc tổng đài 1900 9247. (Nguon: https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan, ra soat 2026-12-02)"
       },
       "repayment_methods": [
         "reducing_balance",
         "annuity"
       ],
-      "last_updated": "2026-11-16",
-      "disclaimer": "Các lựa chọn lãi suất và điều kiện thời hạn được trích từ chương trình BIDV Ngôi nhà đầu tiên, cập nhật 17/09/2026. Trang không cung cấp lãi suất sau ưu đãi và biểu phí trả nợ trước hạn trong thông tin được đối chiếu; các trường đó để null/rỗng. Chương trình có điều kiện áp dụng; cần xác nhận với chi nhánh BIDV."
+      "last_updated": "2026-12-02",
+      "disclaimer": "Các lựa chọn lãi suất và điều kiện thời hạn được trích từ chương trình BIDV Ngôi nhà đầu tiên, cập nhật 17/09/2026. Trang không cung cấp lãi suất sau ưu đãi và biểu phí trả nợ trước hạn trong thông tin được đối chiếu; các trường đó để null/rỗng. Chương trình có điều kiện áp dụng; cần xác nhận với chi nhánh BIDV.",
+      "fees": {
+        "valuation_fee": {
+          "amount_description": "Chưa công bố mức phí thẩm định tài sản trên trang sản phẩm.",
+          "amount_vnd": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan"
+        },
+        "late_payment_fee": {
+          "rate_description": "Chưa công bố mức phí/lãi phạt chậm trả trên trang sản phẩm (áp dụng theo hợp đồng tín dụng).",
+          "rate_percent": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan"
+        },
+        "insurance": {
+          "mandatory": "Chưa công bố quy định bảo hiểm bắt buộc riêng trên trang sản phẩm (áp dụng theo quy định pháp luật hiện hành đối với tài sản thuộc danh mục bắt buộc bảo hiểm cháy, nổ và thỏa thuận hợp đồng tín dụng).",
+          "optional": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay là tự nguyện theo Khoản 5 Điều 15 Luật Các tổ chức tín dụng số 32/2024/QH15.",
+          "rate_description": "Chưa công bố mức phí bảo hiểm cụ thể trên trang sản phẩm.",
+          "as_of": "2026-12-02",
+          "source_url": "https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan"
+        }
+      }
     },
     {
       "id": "techcombank",
@@ -207,6 +293,26 @@
           "Phê duyệt sơ bộ trực tuyến nhanh chóng",
           "Thời gian nhận lại giấy tờ tài sản bảo đảm chỉ khoảng 02 ngày làm việc sau khi tất toán",
           "Gói tài khoản ưu tiên Techcombank Inspire / Techcombank Priority"
+        ],
+        "offers": [
+          {
+            "name": "Mua bất động sản nhà ở (thổ cư, đã có Giấy chứng nhận)",
+            "rate": null,
+            "months": null,
+            "conditions": "Trang nêu lãi suất cố định chỉ từ 3,99%/năm (*), kỳ cố định lên đến 24 tháng, vay tối đa 45 năm, tối đa 80% giá trị TSBĐ, miễn trả nợ gốc tối đa 60 tháng. Không công bố lãi suất chuẩn cố định gắn với từng kỳ hạn nên rate/months để null.",
+            "target": "Công dân Việt Nam từ đủ 18 đến không quá 70 tuổi có thu nhập ổn định",
+            "as_of": "2026-12-02",
+            "source_url": "https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o"
+          },
+          {
+            "name": "Mua bất động sản tích sản (thổ cư, đã có Giấy chứng nhận)",
+            "rate": null,
+            "months": null,
+            "conditions": "Trang nêu lãi suất cố định chỉ từ 3,99%/năm (*), kỳ cố định lên đến 24 tháng, vay tối đa 15 năm, tối đa 75% giá trị TSBĐ, miễn trả nợ gốc tối đa 120 tháng. Không công bố lãi suất chuẩn cố định gắn với từng kỳ hạn nên rate/months để null.",
+            "target": "Công dân Việt Nam từ đủ 18 đến không quá 70 tuổi có thu nhập ổn định",
+            "as_of": "2026-12-02",
+            "source_url": "https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o"
+          }
         ]
       },
       "loan_limit": {
@@ -232,14 +338,44 @@
           "Không có lịch sử nợ xấu tại CIC",
           "Tài sản bảo đảm có pháp lý rõ ràng, không có tranh chấp hoặc vi phạm quy hoạch",
           "Độ tuổi của người vay tại thời điểm đáo hạn không vượt quá 70 tuổi"
-        ]
+        ],
+        "required_documents": [
+          "Đơn đề nghị vay vốn mua bất động sản (theo mẫu của Techcombank)",
+          "Hồ sơ nhân thân: CMND/CCCD/Hộ chiếu còn hiệu lực pháp lý, giấy tờ chứng minh tình trạng hôn nhân",
+          "Hộ khẩu thường trú/KT3/Sổ tạm trú còn thời hạn",
+          "Hồ sơ chứng minh mục đích vay",
+          "Hồ sơ chứng minh tài sản bảo đảm",
+          "Hồ sơ chứng minh nguồn thu nhập trả nợ (bảng lương, thu nhập từ cho thuê tài sản, hoạt động kinh doanh, cổ tức...)"
+        ],
+        "documents_note": "Danh sách 6 nhóm hồ sơ công bố tại tab Hồ sơ trên trang sản phẩm Techcombank. (Nguon: https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o, ra soat 2026-12-02)"
       },
       "repayment_methods": [
         "reducing_balance",
         "annuity"
       ],
-      "last_updated": "2026-11-16",
-      "disclaimer": "Trang sản phẩm nêu lãi suất cố định từ 3,99%/năm, kỳ cố định lên đến 24 tháng và mức ưu đãi dành cho hội viên Techcombank, nhưng không ghép mức 3,99% với thời hạn cố định cụ thể; không đưa vào trường lãi suất dùng để xếp hạng. Phí trả nợ trước hạn từ 1%, miễn phí từ năm thứ 6; không đủ biểu chi tiết để khai báo tiers. Lãi suất sau ưu đãi chưa công bố."
+      "last_updated": "2026-12-02",
+      "disclaimer": "Trang sản phẩm nêu lãi suất cố định từ 3,99%/năm, kỳ cố định lên đến 24 tháng và mức ưu đãi dành cho hội viên Techcombank, nhưng không ghép mức 3,99% với thời hạn cố định cụ thể; không đưa vào trường lãi suất dùng để xếp hạng. Phí trả nợ trước hạn từ 1%, miễn phí từ năm thứ 6; không đủ biểu chi tiết để khai báo tiers. Lãi suất sau ưu đãi chưa công bố.",
+      "fees": {
+        "valuation_fee": {
+          "amount_description": "Chưa công bố mức phí thẩm định tài sản trên trang sản phẩm.",
+          "amount_vnd": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o"
+        },
+        "late_payment_fee": {
+          "rate_description": "Chưa công bố mức phí/lãi phạt chậm trả trên trang sản phẩm (áp dụng theo hợp đồng tín dụng).",
+          "rate_percent": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o"
+        },
+        "insurance": {
+          "mandatory": "Bắt buộc mua bảo hiểm cháy nổ đối với tài sản bảo đảm là căn hộ chung cư đã hình thành trước khi giải ngân và duy trì liên tục suốt thời gian vay (Techcombank là bên thụ hưởng, phát hành bởi công ty bảo hiểm được Techcombank chấp nhận).",
+          "optional": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay là tự nguyện theo Khoản 5 Điều 15 Luật Các tổ chức tín dụng số 32/2024/QH15.",
+          "rate_description": "Chưa công bố mức phí bảo hiểm cụ thể trên trang sản phẩm.",
+          "as_of": "2026-12-02",
+          "source_url": "https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o"
+        }
+      }
     },
     {
       "id": "vietinbank",
@@ -281,7 +417,8 @@
           "Miễn phí phát hành thẻ ghi nợ và thẻ tín dụng VietinBank",
           "Miễn phí chuyển khoản trên ứng dụng VietinBank iPay",
           "Ưu đãi lãi suất tiền gửi cho khách hàng thân thiết"
-        ]
+        ],
+        "offers": []
       },
       "loan_limit": {
         "max_ltv_percent": 70.0,
@@ -307,14 +444,43 @@
           "Có thu nhập thường xuyên ổn định đảm bảo khả năng trả nợ gốc và lãi",
           "Không có nợ xấu tại các tổ chức tín dụng tại thời điểm vay vốn",
           "Có vốn tự có tham gia thực hiện phương án theo quy định"
-        ]
+        ],
+        "required_documents": [
+          "Hồ sơ pháp lý: CMND/CCCD/Hộ chiếu, thông tin cư trú, đăng ký kết hôn/xác nhận độc thân",
+          "Hồ sơ cấp tín dụng: Giấy đề nghị vay vốn kiêm phương án vay vốn/trả nợ",
+          "Hồ sơ tài chính chứng minh nguồn trả nợ",
+          "Hồ sơ tài sản bảo đảm",
+          "Hồ sơ khác theo quy định hiện hành của VietinBank"
+        ],
+        "documents_note": "Danh sách hồ sơ công bố tại mục Hồ sơ thủ tục trên trang sản phẩm VietinBank. (Nguon: https://www.vietinbank.vn/ca-nhan/san-pham-dich-vu/cho-vay/cho-vay-nhan-quyen-su-dung-dat-mua-xay-dung-sua-chua-nha-va-hoac-cong-trinh-xay-dung-30-html, ra soat 2026-12-02)"
       },
       "repayment_methods": [
         "reducing_balance",
         "annuity"
       ],
-      "last_updated": "2026-11-16",
-      "disclaimer": "Trang sản phẩm được rà soát không công bố lãi suất ưu đãi cụ thể hoặc biểu phí trả nợ trước hạn áp dụng chung; các trường tương ứng để null/rỗng. Lãi suất và phí áp dụng theo chương trình, thời kỳ và phê duyệt của VietinBank."
+      "last_updated": "2026-12-02",
+      "disclaimer": "Trang sản phẩm được rà soát không công bố lãi suất ưu đãi cụ thể hoặc biểu phí trả nợ trước hạn áp dụng chung; các trường tương ứng để null/rỗng. Lãi suất và phí áp dụng theo chương trình, thời kỳ và phê duyệt của VietinBank.",
+      "fees": {
+        "valuation_fee": {
+          "amount_description": "Chưa công bố mức phí thẩm định tài sản trên trang sản phẩm.",
+          "amount_vnd": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.vietinbank.vn/ca-nhan/san-pham-dich-vu/cho-vay/cho-vay-nhan-quyen-su-dung-dat-mua-xay-dung-sua-chua-nha-va-hoac-cong-trinh-xay-dung-30-html"
+        },
+        "late_payment_fee": {
+          "rate_description": "Chưa công bố mức phí/lãi phạt chậm trả trên trang sản phẩm (áp dụng theo hợp đồng tín dụng).",
+          "rate_percent": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.vietinbank.vn/ca-nhan/san-pham-dich-vu/cho-vay/cho-vay-nhan-quyen-su-dung-dat-mua-xay-dung-sua-chua-nha-va-hoac-cong-trinh-xay-dung-30-html"
+        },
+        "insurance": {
+          "mandatory": "Chưa công bố quy định bảo hiểm bắt buộc riêng trên trang sản phẩm (áp dụng theo quy định pháp luật hiện hành đối với tài sản thuộc danh mục bắt buộc bảo hiểm cháy, nổ và thỏa thuận hợp đồng tín dụng).",
+          "optional": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay là tự nguyện theo Khoản 5 Điều 15 Luật Các tổ chức tín dụng số 32/2024/QH15.",
+          "rate_description": "Chưa công bố mức phí bảo hiểm cụ thể trên trang sản phẩm.",
+          "as_of": "2026-12-02",
+          "source_url": "https://www.vietinbank.vn/ca-nhan/san-pham-dich-vu/cho-vay/cho-vay-nhan-quyen-su-dung-dat-mua-xay-dung-sua-chua-nha-va-hoac-cong-trinh-xay-dung-30-html"
+        }
+      }
     },
     {
       "id": "agribank",
@@ -371,7 +537,8 @@
         "special_offers": [
           "Hỗ trợ mở tài khoản thanh toán và dịch vụ Agribank E-Mobile Banking miễn phí",
           "Thủ tục đơn giản, tiếp cận dễ dàng tại hơn 2.300 điểm giao dịch toàn quốc"
-        ]
+        ],
+        "offers": []
       },
       "loan_limit": {
         "max_ltv_percent": 70.0,
@@ -395,14 +562,44 @@
           "Có mục đích sử dụng vốn vay hợp pháp, rõ ràng",
           "Có nguồn thu nhập ổn định bảo đảm khả năng thanh toán nợ vay đúng hạn",
           "Không có nợ xấu tại Agribank và các tổ chức tín dụng khác"
-        ]
+        ],
+        "required_documents": [
+          "Phương án sử dụng vốn",
+          "Căn cước công dân / Hộ chiếu",
+          "Tài liệu chứng minh nơi cư trú",
+          "Tài liệu liên quan về nhà/đất ở mua, xây dựng, sửa chữa",
+          "Tài liệu liên quan về tài sản bảo đảm",
+          "Các tài liệu khác có liên quan theo quy định của Agribank"
+        ],
+        "documents_note": "Danh sách hồ sơ công bố tại mục Hồ sơ đăng ký trên trang sản phẩm Agribank. (Nguon: https://www.agribank.com.vn/vn/ca-nhan/san-pham-dich-vu/vay-von-agribank/vay-nha-o-thuong-mai, ra soat 2026-12-02)"
       },
       "repayment_methods": [
         "reducing_balance",
         "annuity"
       ],
-      "last_updated": "2026-11-16",
-      "disclaimer": "Trang sản phẩm không công bố lãi suất ưu đãi cụ thể cho gói vay mua nhà; lãi suất thông thường trung/dài hạn tối thiểu công bố 7,8%/năm trong bảng lãi suất bình quân kỳ tháng 7/2026, không đồng nghĩa mức dành riêng cho khoản vay này, nên các trường lãi suất có cấu trúc để null. Phí tất toán trung/dài hạn lấy từ biểu phí Agribank ban hành 05/06/2023; các mức rate_percent trong tiers là mức trần của khoảng công bố, phí cụ thể do chi nhánh quyết định và chỉ áp dụng với tất toán khoản vay. Xác nhận mức thực thu theo hợp đồng. Nguồn lãi suất chung: https://www.agribank.com.vn/vn/lai-suat-cho-vay-agribank/."
+      "last_updated": "2026-12-02",
+      "disclaimer": "Trang sản phẩm không công bố lãi suất ưu đãi cụ thể cho gói vay mua nhà; lãi suất thông thường trung/dài hạn tối thiểu công bố 7,8%/năm trong bảng lãi suất bình quân kỳ tháng 7/2026, không đồng nghĩa mức dành riêng cho khoản vay này, nên các trường lãi suất có cấu trúc để null. Phí tất toán trung/dài hạn lấy từ biểu phí Agribank ban hành 05/06/2023; các mức rate_percent trong tiers là mức trần của khoảng công bố, phí cụ thể do chi nhánh quyết định và chỉ áp dụng với tất toán khoản vay. Xác nhận mức thực thu theo hợp đồng. Nguồn lãi suất chung: https://www.agribank.com.vn/vn/lai-suat-cho-vay-agribank/.",
+      "fees": {
+        "valuation_fee": {
+          "amount_description": "Chưa công bố mức phí thẩm định tài sản trên trang sản phẩm.",
+          "amount_vnd": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.agribank.com.vn/vn/ca-nhan/san-pham-dich-vu/vay-von-agribank/vay-nha-o-thuong-mai"
+        },
+        "late_payment_fee": {
+          "rate_description": "Chưa công bố mức phí/lãi phạt chậm trả trên trang sản phẩm (áp dụng theo hợp đồng tín dụng).",
+          "rate_percent": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.agribank.com.vn/vn/ca-nhan/san-pham-dich-vu/vay-von-agribank/vay-nha-o-thuong-mai"
+        },
+        "insurance": {
+          "mandatory": "Chưa công bố quy định bảo hiểm bắt buộc riêng trên trang sản phẩm (áp dụng theo quy định pháp luật hiện hành đối với tài sản thuộc danh mục bắt buộc bảo hiểm cháy, nổ và thỏa thuận hợp đồng tín dụng).",
+          "optional": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay là tự nguyện theo Khoản 5 Điều 15 Luật Các tổ chức tín dụng số 32/2024/QH15.",
+          "rate_description": "Chưa công bố mức phí bảo hiểm cụ thể trên trang sản phẩm.",
+          "as_of": "2026-12-02",
+          "source_url": "https://www.agribank.com.vn/vn/ca-nhan/san-pham-dich-vu/vay-von-agribank/vay-nha-o-thuong-mai"
+        }
+      }
     },
     {
       "id": "mbbank",
@@ -411,7 +608,7 @@
       "short_name": "MB Bank",
       "logo_url": null,
       "website": "https://www.mbbank.com.vn",
-      "source_url": "https://www.mbbank.com.vn/26/36/san-pham/cho-vay",
+      "source_url": "https://www.mbbank.com.vn/ca-nhan/khach-hang-ca-nhan/vay-von/bat-dong-san/vay-mua-nha-cho-nguoi-tre-mb-dream-home",
       "package_name": "Cho vay mua nhà đất, căn hộ dự án (Gói MB Dream Home)",
       "interest_rate": {
         "promo_rate": null,
@@ -444,6 +641,17 @@
           "Mở tài khoản số đẹp miễn phí theo số điện thoại hoặc tứ quý",
           "Tặng thẻ tín dụng MB Visa/Mastercard hạn mức hấp dẫn",
           "Đăng ký và quản lý khoản vay trực tuyến trên App MBBank"
+        ],
+        "offers": [
+          {
+            "name": "MB Dream Home (Vay mua nhà cho người trẻ)",
+            "rate": null,
+            "months": null,
+            "conditions": "Hạn mức tối đa 10 tỷ đồng, đến 80% giá trị TSBĐ, kỳ hạn tối đa 35 năm; không phải trả nợ gốc trong 5 năm đầu tiên, 10 năm tiếp theo chỉ trả 15% nợ gốc. Trang sản phẩm không công bố con số lãi suất % cụ thể nên rate/months để null.",
+            "target": "Khách hàng cá nhân từ 23 đến 40 tuổi tại thời điểm vay (không quá 75 tuổi khi tất toán), thu nhập từ 10 triệu đồng/tháng",
+            "as_of": "2026-12-02",
+            "source_url": "https://www.mbbank.com.vn/ca-nhan/khach-hang-ca-nhan/vay-von/bat-dong-san/vay-mua-nha-cho-nguoi-tre-mb-dream-home"
+          }
         ]
       },
       "loan_limit": {
@@ -455,9 +663,9 @@
         "min_loan_amount": 100000000
       },
       "eligibility": {
-        "min_age": 18,
-        "max_age_at_loan_end": 70,
-        "borrower_scope": "Khách hàng cá nhân là công dân Việt Nam từ đủ 18 tuổi và không quá 70 tuổi khi hết hạn khoản vay",
+        "min_age": 23,
+        "max_age_at_loan_end": 75,
+        "borrower_scope": "Khách hàng cá nhân từ 23 đến 40 tuổi tại thời điểm vay vốn và không quá 75 tuổi khi kết thúc khoản vay (gói MB Dream Home), có đủ năng lực pháp luật và hành vi dân sự.",
         "min_monthly_income": 10000000,
         "accepted_collateral": [
           "Nhà đất, căn hộ có Giấy chứng nhận quyền sở hữu hợp pháp",
@@ -469,14 +677,43 @@
           "Thu nhập thường xuyên ổn định từ lương, sản xuất kinh doanh hoặc cho thuê tài sản",
           "Lịch sử tín dụng CIC tốt, không có nợ quá hạn hoặc nợ xấu",
           "Vốn tự có tham gia tối thiểu 20% giá trị bất động sản mua"
-        ]
+        ],
+        "required_documents": [
+          "Đơn đề nghị vay vốn kiêm cam kết trả nợ (theo mẫu của MB)",
+          "Hồ sơ pháp lý: CCCD/Hộ chiếu, thông tin cư trú, đăng ký kết hôn/xác nhận tình trạng hôn nhân",
+          "Hồ sơ chứng minh mục đích vay: Hợp đồng mua bán, quyết định trúng đấu giá...",
+          "Hồ sơ chứng minh thu nhập: Hợp đồng lao động, sao kê lương, hợp đồng cho thuê tài sản, đăng ký kinh doanh...",
+          "Hồ sơ tài sản bảo đảm: Giấy chứng nhận quyền sở hữu tài sản (Sổ đỏ/Sổ hồng, sổ/thẻ tiết kiệm...)"
+        ],
+        "documents_note": "Danh sách 5 nhóm hồ sơ công bố tại tab Hồ sơ vay vốn của gói MB Dream Home. (Nguon: https://www.mbbank.com.vn/ca-nhan/khach-hang-ca-nhan/vay-von/bat-dong-san/vay-mua-nha-cho-nguoi-tre-mb-dream-home, ra soat 2026-12-02)"
       },
       "repayment_methods": [
         "reducing_balance",
         "annuity"
       ],
-      "last_updated": "2026-11-16",
-      "disclaimer": "Trang sản phẩm được rà soát không công bố lãi suất ưu đãi, lãi suất sau ưu đãi hoặc biểu phí trả nợ trước hạn cụ thể; các trường tương ứng để null/rỗng. Lãi suất, hạn mức và phí áp dụng theo phê duyệt từng khoản vay."
+      "last_updated": "2026-12-02",
+      "disclaimer": "Trang sản phẩm được rà soát không công bố lãi suất ưu đãi, lãi suất sau ưu đãi hoặc biểu phí trả nợ trước hạn cụ thể; các trường tương ứng để null/rỗng. Lãi suất, hạn mức và phí áp dụng theo phê duyệt từng khoản vay.",
+      "fees": {
+        "valuation_fee": {
+          "amount_description": "Chưa công bố mức phí thẩm định tài sản trên trang sản phẩm.",
+          "amount_vnd": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.mbbank.com.vn/ca-nhan/khach-hang-ca-nhan/vay-von/bat-dong-san/vay-mua-nha-cho-nguoi-tre-mb-dream-home"
+        },
+        "late_payment_fee": {
+          "rate_description": "Chưa công bố mức phí/lãi phạt chậm trả trên trang sản phẩm (áp dụng theo hợp đồng tín dụng).",
+          "rate_percent": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.mbbank.com.vn/ca-nhan/khach-hang-ca-nhan/vay-von/bat-dong-san/vay-mua-nha-cho-nguoi-tre-mb-dream-home"
+        },
+        "insurance": {
+          "mandatory": "Chưa công bố quy định bảo hiểm bắt buộc riêng trên trang sản phẩm (áp dụng theo quy định pháp luật hiện hành đối với tài sản thuộc danh mục bắt buộc bảo hiểm cháy, nổ và thỏa thuận hợp đồng tín dụng).",
+          "optional": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay là tự nguyện theo Khoản 5 Điều 15 Luật Các tổ chức tín dụng số 32/2024/QH15.",
+          "rate_description": "Chưa công bố mức phí bảo hiểm cụ thể trên trang sản phẩm.",
+          "as_of": "2026-12-02",
+          "source_url": "https://www.mbbank.com.vn/ca-nhan/khach-hang-ca-nhan/vay-von/bat-dong-san/vay-mua-nha-cho-nguoi-tre-mb-dream-home"
+        }
+      }
     },
     {
       "id": "vpbank",
@@ -529,6 +766,17 @@
           "Duyệt vay cấp tốc chỉ trong 5 phút",
           "Hỗ trợ định giá tài sản trực tuyến nhanh qua nền tảng VPBank NEO",
           "Miễn phí phát hành thẻ tín dụng VPBank kèm hoàn tiền hấp dẫn"
+        ],
+        "offers": [
+          {
+            "name": "Ưu đãi vay mua nhà cho người trẻ dưới 35 tuổi",
+            "rate": null,
+            "months": null,
+            "conditions": "Áp dụng từ 28/02/2025 đến 31/12/2030: trang nêu lãi suất từ 5,2%/năm, cố định linh hoạt đến 24 tháng, thời hạn vay tối đa 25 năm. Do không ghép mức 5,2% với kỳ cố định cụ thể nên rate/months để null.",
+            "target": "Khách hàng cá nhân trên toàn quốc (chương trình ưu đãi hướng tới người trẻ dưới 35 tuổi)",
+            "as_of": "2025-02-28",
+            "source_url": "https://www.vpbank.com.vn/uu-dai/retail/loans-promotion-category/vay-uu-dai-mua-nha-cho-nguoi-tre-duoi-35-tuoi"
+          }
         ]
       },
       "loan_limit": {
@@ -553,14 +801,37 @@
           "Có phương án vay vốn khả thi và mục đích vay tiêu dùng nhà ở hợp pháp",
           "Tổng thu nhập hộ gia đình đảm bảo khả năng trả nợ gốc và lãi hàng tháng",
           "Không có nợ xấu tại CIC tại thời điểm nộp hồ sơ"
-        ]
+        ],
+        "required_documents": [],
+        "documents_note": "Trang chương trình ưu đãi cho người trẻ dưới 35 tuổi không liệt kê danh sách hồ sơ chi tiết (chỉ nêu thủ tục đơn giản, duyệt vay nhanh trong 1 phút). (Nguon: https://www.vpbank.com.vn/uu-dai/retail/loans-promotion-category/vay-uu-dai-mua-nha-cho-nguoi-tre-duoi-35-tuoi, ra soat 2026-12-02)"
       },
       "repayment_methods": [
         "reducing_balance",
         "annuity"
       ],
-      "last_updated": "2026-11-16",
-      "disclaimer": "Trang ưu đãi công bố lãi suất từ 5,2%/năm và thời gian cố định linh hoạt đến 24 tháng nhưng không ghép mức 5,2% với kỳ cố định cụ thể hoặc công bố lãi suất sau ưu đãi; các trường lãi suất có cấu trúc để null. Chương trình tối đa 25 năm và không nêu thời hạn tối thiểu. Phí trả trước không quá 2,5% trong 4 năm đầu, miễn phí từ năm thứ 5; rate_percent 2,5 trong tiers là mức trần. Xác nhận điều kiện và mức thực thu theo hợp đồng."
+      "last_updated": "2026-12-02",
+      "disclaimer": "Trang ưu đãi công bố lãi suất từ 5,2%/năm và thời gian cố định linh hoạt đến 24 tháng nhưng không ghép mức 5,2% với kỳ cố định cụ thể hoặc công bố lãi suất sau ưu đãi; các trường lãi suất có cấu trúc để null. Chương trình tối đa 25 năm và không nêu thời hạn tối thiểu. Phí trả trước không quá 2,5% trong 4 năm đầu, miễn phí từ năm thứ 5; rate_percent 2,5 trong tiers là mức trần. Xác nhận điều kiện và mức thực thu theo hợp đồng.",
+      "fees": {
+        "valuation_fee": {
+          "amount_description": "Chưa công bố mức phí thẩm định tài sản trên trang sản phẩm.",
+          "amount_vnd": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.vpbank.com.vn/uu-dai/retail/loans-promotion-category/vay-uu-dai-mua-nha-cho-nguoi-tre-duoi-35-tuoi"
+        },
+        "late_payment_fee": {
+          "rate_description": "Chưa công bố mức phí/lãi phạt chậm trả trên trang sản phẩm (áp dụng theo hợp đồng tín dụng).",
+          "rate_percent": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://www.vpbank.com.vn/uu-dai/retail/loans-promotion-category/vay-uu-dai-mua-nha-cho-nguoi-tre-duoi-35-tuoi"
+        },
+        "insurance": {
+          "mandatory": "Chưa công bố quy định bảo hiểm bắt buộc riêng trên trang sản phẩm (áp dụng theo quy định pháp luật hiện hành đối với tài sản thuộc danh mục bắt buộc bảo hiểm cháy, nổ và thỏa thuận hợp đồng tín dụng).",
+          "optional": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay là tự nguyện theo Khoản 5 Điều 15 Luật Các tổ chức tín dụng số 32/2024/QH15.",
+          "rate_description": "Chưa công bố mức phí bảo hiểm cụ thể trên trang sản phẩm.",
+          "as_of": "2026-12-02",
+          "source_url": "https://www.vpbank.com.vn/uu-dai/retail/loans-promotion-category/vay-uu-dai-mua-nha-cho-nguoi-tre-duoi-35-tuoi"
+        }
+      }
     },
     {
       "id": "acb",
@@ -602,7 +873,8 @@
           "Miễn phí chuyển khoản trọn đời trên ACB ONE",
           "Phương thức trả nợ linh hoạt: định kỳ hàng tháng hoặc <= 6 tháng/lần theo góp đều hoặc góp bậc thang (tăng 10-20%/năm)",
           "Ân hạn trả vốn vay lên đến 01 năm"
-        ]
+        ],
+        "offers": []
       },
       "loan_limit": {
         "max_ltv_percent": 80.0,
@@ -626,14 +898,41 @@
           "Có nguồn thu nhập ổn định và đủ khả năng trả nợ",
           "Có tài sản thế chấp là nhà đất dự định mua hoặc nhà đất khác",
           "Lịch sử tín dụng tốt, không có nợ xấu tại các tổ chức tín dụng"
-        ]
+        ],
+        "required_documents": [
+          "Hồ sơ nhân thân: CMND/CCCD/Hộ chiếu và giấy chứng nhận tình trạng hôn nhân (giấy đăng ký kết hôn...)",
+          "Hồ sơ chứng minh thu nhập: Hợp đồng lao động, sao kê tài khoản ngân hàng...",
+          "Hồ sơ liên quan đến tài sản thế chấp"
+        ],
+        "documents_note": "Trích từ tài liệu PDF Hướng dẫn đăng ký vay vốn đính kèm trên trang sản phẩm Vay Mua Nhà Đất của ACB. (Nguon: https://acb.com.vn/acbwebsite/files/rEYOjspnzdkA3NdhaSiBCkbjX8VJL5Vho3r1h6ZZ.pdf, ra soat 2026-12-02)"
       },
       "repayment_methods": [
         "reducing_balance",
         "annuity"
       ],
-      "last_updated": "2026-11-16",
-      "disclaimer": "Trang sản phẩm được rà soát nêu lãi suất cạnh tranh tính trên dư nợ thực tế và chính sách trả nợ trước hạn linh hoạt, nhưng không công bố mức lãi suất, kỳ ưu đãi, biên độ thả nổi hoặc biểu phí cụ thể; các trường tương ứng để null/rỗng."
+      "last_updated": "2026-12-02",
+      "disclaimer": "Trang sản phẩm được rà soát nêu lãi suất cạnh tranh tính trên dư nợ thực tế và chính sách trả nợ trước hạn linh hoạt, nhưng không công bố mức lãi suất, kỳ ưu đãi, biên độ thả nổi hoặc biểu phí cụ thể; các trường tương ứng để null/rỗng.",
+      "fees": {
+        "valuation_fee": {
+          "amount_description": "Chưa công bố mức phí thẩm định tài sản trên trang sản phẩm.",
+          "amount_vnd": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://acb.com.vn/vay-von/vay-mua-nha-dat"
+        },
+        "late_payment_fee": {
+          "rate_description": "Chưa công bố mức phí/lãi phạt chậm trả trên trang sản phẩm (áp dụng theo hợp đồng tín dụng).",
+          "rate_percent": null,
+          "as_of": "2026-12-02",
+          "source_url": "https://acb.com.vn/vay-von/vay-mua-nha-dat"
+        },
+        "insurance": {
+          "mandatory": "Chưa công bố quy định bảo hiểm bắt buộc riêng trên trang sản phẩm (áp dụng theo quy định pháp luật hiện hành đối với tài sản thuộc danh mục bắt buộc bảo hiểm cháy, nổ và thỏa thuận hợp đồng tín dụng).",
+          "optional": "Bảo hiểm khoản vay / bảo hiểm nhân thọ đi kèm khoản vay là tự nguyện theo Khoản 5 Điều 15 Luật Các tổ chức tín dụng số 32/2024/QH15.",
+          "rate_description": "Chưa công bố mức phí bảo hiểm cụ thể trên trang sản phẩm.",
+          "as_of": "2026-12-02",
+          "source_url": "https://acb.com.vn/vay-von/vay-mua-nha-dat"
+        }
+      }
     }
   ]
 }
