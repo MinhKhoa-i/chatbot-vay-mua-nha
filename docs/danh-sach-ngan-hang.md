@@ -2,8 +2,8 @@
 
 > **Tài liệu phục vụ Dự án:** Chatbot Tư vấn Vay Mua Nhà  
 > **Người thực hiện:** Vương (Nhóm Dữ liệu)  
-> **Ngày rà soát & cập nhật:** 16/11/2026 (cập nhật phiên bản 1.4.0 ngày 26/11/2026)  
-> **Trạng thái:** Phần B, đợt 1 (floating_reference, ngưỡng tham khảo, chi phí mua nhà)
+> **Ngày rà soát & cập nhật:** 16/11/2026 (cập nhật phiên bản 1.5.0 ngày 02/12/2026)  
+> **Trạng thái:** Hoàn thành Phần B (Việc 12 tuần 3: floating_reference, promotions.offers, nhóm fees, hồ sơ riêng, ngưỡng tham khảo và chi phí mua nhà)
 
 ---
 
@@ -117,7 +117,7 @@ Tất cả thông số đã được đối chiếu trực tiếp từ website c
 ### 4.6. MB Bank (MB)
 * **Đặc điểm chính:** Ngân hàng số phát triển mạnh, quy trình xử lý hồ sơ nhanh, nhiều gói hợp tác với các chủ đầu tư lớn.
 * **Nguồn dữ liệu trực tiếp:**
-  * Trang sản phẩm: [MBBank Cho vay mua nhà đất, căn hộ (MB Dream Home)](https://www.mbbank.com.vn/26/36/san-pham/cho-vay) (kiểm tra ngày 16/11/2026)
+  * Trang sản phẩm: [MBBank Cho vay mua nhà cho người trẻ (MB Dream Home)](https://www.mbbank.com.vn/ca-nhan/khach-hang-ca-nhan/vay-von/bat-dong-san/vay-mua-nha-cho-nguoi-tre-mb-dream-home) (cập nhật link trực tiếp ngày 02/12/2026)
 * **Lý do để lãi suất null:** Trang sản phẩm MB Dream Home **hoàn toàn không đăng tải biểu lãi suất ưu đãi hay lãi suất thả nổi công khai**. Mức lãi suất áp dụng theo phê duyệt riêng của từng khoản vay.
 * **Phí trả nợ trước hạn:** Không công bố biểu chi tiết → `tiers = []`.
 

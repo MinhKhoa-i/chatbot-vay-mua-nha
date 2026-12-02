@@ -76,6 +76,7 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
 | `grace_period_months` | `integer` | **Có** | Thời gian ân hạn trả nợ gốc tối đa (số tháng). Nhập `0` nếu không có. | `12`, `24` |
 | `early_repayment_penalty` | `object` | **Có** | Quy định mức phí phạt khi tất toán hoặc trả nợ trước hạn. | Xem mục 2.3.1 |
 | `special_offers` | `array[string]`| Không | Các quà tặng, giảm phí dịch vụ hoặc chương trình kết nối đối tác. | `["Tặng tài khoản số đẹp", "Miễn phí thẩm định giá"]` |
+| `offers` | `array[object]` | Không | Danh sách các chương trình ưu đãi chi tiết kèm ngày công bố và nguồn. | Xem mục 2.3.2 |
 
 #### 2.3.1. Cấu trúc `early_repayment_penalty`:
 * `fee_published` (`boolean`): Bắt buộc. `true` nếu nguồn ngân hàng công bố biểu phí theo năm, đủ để điền `tiers`; `false` nếu chưa công bố (khi đó `tiers` phải là danh sách rỗng `[]`, người dùng hoặc consumer hiểu là "chưa rõ phí", không đồng nghĩa với miễn phí).
@@ -85,6 +86,15 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
   * `from_year` (`integer`): Từ năm thứ.
   * `to_year` (`integer`): Đến năm thứ.
   * `rate_percent` (`number`): Tỷ lệ phí tính trên số tiền nợ gốc trả trước (%): `1.5`, `1.0`, `0.5`, hoặc `0.0` (miễn phí). Nếu nguồn chỉ công bố khoảng phí, lưu mức trần trong trường này và ghi rõ mức đó là trần trong `description`; kết quả ranking phải đánh dấu phí là mức trần (`rate_is_upper_bound: true`).
+
+#### 2.3.2. Cấu trúc một phần tử trong `promotions.offers` (Phần B):
+* `name` (`string`): Tên gói / chương trình ưu đãi.
+* `rate` (`number` hoặc `null`): Lãi suất ưu đãi (%/năm). Để `null` nếu nguồn không công bố con số cụ thể.
+* `months` (`integer` hoặc `null`): Số tháng cố định lãi suất ưu đãi. Để `null` nếu nguồn không ghép mức lãi với kỳ hạn cụ thể.
+* `conditions` (`string`): Điều kiện áp dụng chi tiết.
+* `target` (`string`): Đối tượng khách hàng mục tiêu (ví dụ: người trẻ dưới 35 tuổi, nhà đầu tiên...).
+* `as_of` (`string`): Ngày hiệu lực hoặc ngày công bố số liệu (`YYYY-MM-DD`).
+* `source_url` (`string`): Đường dẫn trực tiếp tới trang thông báo/sản phẩm chính thức.
 
 ---
 
@@ -110,10 +120,21 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
 | `accepted_collateral` | `array[string]`| **Có** | Các loại tài sản được ngân hàng chấp nhận làm tài sản bảo đảm. | `["BĐS có Sổ đỏ/Sổ hồng", "HĐMB nhà ở dự án"]` |
 | `processing_time_days` | `string` | Không | Thời gian xử lý & phê duyệt hồ sơ tham khảo. | `"05 ngày làm việc kể từ khi nhận đủ hồ sơ"` |
 | `general_requirements` | `array[string]`| **Có** | Danh sách các điều kiện tiên quyết cần đáp ứng. | `["Lịch sử CIC không có nợ xấu nhóm 2 trở lên", "Nguồn thu nhập ổn định"]` |
+| `required_documents` | `array[string]` | Không | Danh sách giấy tờ hồ sơ cần chuẩn bị theo công bố riêng của ngân hàng (`[]` nếu trang nguồn không liệt kê chi tiết). | `["CCCD/Hộ chiếu", "Hợp đồng lao động"]` |
+| `documents_note` | `string` | Không | Ghi chú nguồn hoặc lý do nếu `required_documents` để rỗng. | `"Trang sản phẩm không liệt kê danh sách hồ sơ chi tiết"` |
 
 ---
 
-### 2.6. Nhóm Phương thức Trả nợ & Metadata (`repayment_methods` & `metadata`)
+### 2.6. Nhóm Chi phí & Bảo hiểm (`fees` - Phần B)
+| Tên trường | Kiểu dữ liệu | Bắt buộc | Mô tả & Ý nghĩa nghiệp vụ |
+|:---|:---:|:---:|:---|
+| `valuation_fee` | `object` | Không | Phí thẩm định tài sản (`amount_description`, `amount_vnd`, `as_of`, `source_url`). |
+| `late_payment_fee` | `object` | Không | Phí/lãi suất phạt trả chậm (`rate_description`, `rate_percent`, `as_of`, `source_url`). |
+| `insurance` | `object` | Không | Chính sách bảo hiểm (`mandatory`, `optional`, `rate_description`, `as_of`, `source_url`). |
+
+---
+
+### 2.7. Nhóm Phương thức Trả nợ & Metadata (`repayment_methods` & `metadata`)
 | Tên trường | Kiểu dữ liệu | Bắt buộc | Mô tả & Ý nghĩa nghiệp vụ | Ví dụ |
 |:---|:---:|:---:|:---|:---|
 | `repayment_methods` | `array[string]`| **Có** | Các phương thức trả nợ hỗ trợ: `"annuity"` (niên kim cố định gốc + lãi), `"reducing_balance"` (gốc đều, lãi giảm dần). | `["reducing_balance", "annuity"]` |
@@ -245,6 +266,22 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
               "special_offers": {
                 "type": "array",
                 "items": { "type": "string" }
+              },
+              "offers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "rate", "months", "conditions", "target", "as_of", "source_url"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "rate": { "type": ["number", "null"], "minimum": 0 },
+                    "months": { "type": ["integer", "null"], "minimum": 1 },
+                    "conditions": { "type": "string" },
+                    "target": { "type": "string" },
+                    "as_of": { "type": "string" },
+                    "source_url": { "type": "string" }
+                  }
+                }
               }
             }
           },
@@ -282,6 +319,48 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
               "general_requirements": {
                 "type": "array",
                 "items": { "type": "string" }
+              },
+              "required_documents": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "documents_note": { "type": "string" }
+            }
+          },
+          "fees": {
+            "type": "object",
+            "required": ["valuation_fee", "late_payment_fee", "insurance"],
+            "properties": {
+              "valuation_fee": {
+                "type": "object",
+                "required": ["amount_description", "amount_vnd", "as_of", "source_url"],
+                "properties": {
+                  "amount_description": { "type": "string" },
+                  "amount_vnd": { "type": ["number", "null"], "minimum": 0 },
+                  "as_of": { "type": "string" },
+                  "source_url": { "type": "string" }
+                }
+              },
+              "late_payment_fee": {
+                "type": "object",
+                "required": ["rate_description", "rate_percent", "as_of", "source_url"],
+                "properties": {
+                  "rate_description": { "type": "string" },
+                  "rate_percent": { "type": ["number", "null"], "minimum": 0 },
+                  "as_of": { "type": "string" },
+                  "source_url": { "type": "string" }
+                }
+              },
+              "insurance": {
+                "type": "object",
+                "required": ["mandatory", "optional", "rate_description", "as_of", "source_url"],
+                "properties": {
+                  "mandatory": { "type": "string" },
+                  "optional": { "type": "string" },
+                  "rate_description": { "type": "string" },
+                  "as_of": { "type": "string" },
+                  "source_url": { "type": "string" }
+                }
               }
             }
           },
@@ -371,3 +450,24 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
   "disclaimer": "Thông tin chỉ mang tính tham khảo, chi tiết phụ thuộc phê duyệt tín dụng của Vietcombank."
 }
 ```
+
+---
+
+## 5. Schema cho `data/chi_phi_mua_nha.json` (Chi phí mua nhà ngoài ngân hàng)
+
+* Trường gốc bắt buộc: `version` (`string`), `updated_at` (`YYYY-MM-DD`), `description` (`string`), `cost_groups` (`array[object]`).
+* Mỗi phần tử trong `cost_groups` gồm: `group_id` (`string`), `group_name` (`string`), `items` (`array[object]`).
+* Mỗi phần tử trong `items` gồm:
+  * `code` (`string`), `name` (`string`), `rate_description` (`string`), `payer_typical` (`string`).
+  * `legal_basis` (`string`): Căn cứ pháp lý (hoặc `"theo biểu phí từng ngân hàng"`).
+  * `as_of` (`string`): Ngày đối soát/hiệu lực (`YYYY-MM-DD`).
+  * `source_url` (`string` hoặc `null`): Đường dẫn văn bản pháp luật cụ thể (hoặc `null` nếu thuộc biểu phí riêng của ngân hàng/địa phương).
+
+---
+
+## 6. Schema cho `data/nguong_tham_khao.json` (Ngưỡng tài chính & Stress-test)
+
+* Trường gốc bắt buộc: `version` (`string`), `updated_at` (`YYYY-MM-DD`), `description` (`string`), `thresholds` (`object`).
+* Các khóa bắt buộc trong `thresholds`: `dti`, `ltv`, `equity_ratio`, `emergency_fund`, `stress_test`.
+* Mỗi ngưỡng phải có `name` (`string`), `unit` (`string`), `basis` (`string`, ví dụ `"quy ước của nhóm"`), `as_of` (`YYYY-MM-DD`), `source_url` (`string` hoặc `null`).
+* Riêng `stress_test` phải có danh sách `scenarios` với tối thiểu 2 kịch bản thử lãi suất tăng `+2%` và `+4%`.
