@@ -102,3 +102,22 @@ export function shortVnd(n) {
   if (n >= 1e6) return `${fmt(n / 1e6)} triệu`;
   return vnd(n);
 }
+
+// Bug #81: có lãi ưu đãi thì tháng đầu chưa chắc là tháng trả cao nhất.
+// Chỉ đọc max_monthly_payment, max_payment_month do backend trả (POST /api/estimate), không tự tính.
+// Tháng cao nhất không phải tháng 1 thì trả { month, payment }, còn lại trả null.
+export function peakPayment(est) {
+  if (est.max_payment_month == null || est.max_payment_month <= 1) return null;
+  return { month: est.max_payment_month, payment: est.max_monthly_payment };
+}
+
+// Tiêu đề của số tiền trả trên thẻ kết quả. Thiếu max_payment_month (ví dụ thẻ chat dùng số ai_service
+// gửi kèm) thì chỉ ghi "(cao nhất)" khi không có ưu đãi, vì khi đó gốc đều chắc chắn cao nhất ở tháng đầu.
+export function paymentHeading(est) {
+  const promo = est.promo_rate != null && est.promo_duration_months > 0;
+  if (est.method === "reducing_balance") {
+    const firstIsMax = est.max_payment_month != null ? est.max_payment_month === 1 : !promo;
+    return firstIsMax ? "Ước tính trả tháng đầu (cao nhất)" : "Ước tính trả tháng đầu";
+  }
+  return promo ? "Ước tính trả hàng tháng trong thời gian ưu đãi" : "Ước tính trả hàng tháng";
+}

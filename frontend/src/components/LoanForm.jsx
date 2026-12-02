@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, estimateLoan, getBanks, rankBanks } from "../lib/api.js";
-import { DEFAULT_RATE, fmtDate, shortVnd, vnd } from "../lib/loan.js";
+import { DEFAULT_RATE, fmtDate, paymentHeading, peakPayment, shortVnd, vnd } from "../lib/loan.js";
 import { Icon } from "./icons.jsx";
 
 // Giá trị form giữ dạng chuỗi như trong ô nhập; tiền chỉ giữ chữ số
@@ -14,7 +14,7 @@ const PROPERTY_TYPES = ["Căn hộ chung cư", "Nhà riêng, nhà đất", "Nhà
 const COLLATERALS = ["Chính căn nhà mua", "Tài sản khác (nhà đất, sổ tiết kiệm...)", "Chưa rõ"];
 const METHODS = [
   ["annuity", "Trả đều hằng tháng", "Gốc + lãi bằng nhau mỗi tháng (khi lãi không đổi)"],
-  ["reducing_balance", "Gốc đều, lãi giảm dần", "Tháng đầu trả nhiều nhất, sau đó giảm dần"],
+  ["reducing_balance", "Gốc đều, lãi giảm dần", "Tháng đầu trả nhiều nhất (khi lãi không đổi), sau đó giảm dần"],
 ];
 const DTI_REF = 50; // % tham khảo, xem ghi chú công thức trong backend/finance/calculator.py
 
@@ -44,12 +44,18 @@ function validate(v, bank) {
 function checkNotes({ est, bank, price, income, debts }) {
   const out = [];
   const ltv = price ? (est.amount / price) * 100 : null;
-  const dti = income ? ((est.monthly_payment + (debts ?? 0)) / income) * 100 : null;
+  // Bug #81: tỷ lệ trả nợ / thu nhập tính theo tháng trả cao nhất (backend trả), khớp với by_dti của max_loan
+  const peak = peakPayment(est);
+  const maxPayment = est.max_monthly_payment ?? est.monthly_payment;
+  const dti = income ? ((maxPayment + (debts ?? 0)) / income) * 100 : null;
   const limit = est.max_loan;
   if (limit && est.amount > limit.max_loan) {
     out.push(`Số tiền muốn vay ${shortVnd(est.amount)} lớn hơn hạn mức vay tối đa ước tính ${shortVnd(limit.max_loan)}.`);
   }
-  if (dti !== null && dti > DTI_REF) out.push(`Tổng tiền trả nợ mỗi tháng bằng ${pct(dti)} thu nhập, cao hơn mức ${DTI_REF}% thường được xem là an toàn.`);
+  if (dti !== null && dti > DTI_REF) {
+    const when = peak ? `ở tháng trả cao nhất (tháng ${peak.month})` : "mỗi tháng";
+    out.push(`Tổng tiền trả nợ ${when} bằng ${pct(dti)} thu nhập, cao hơn mức ${DTI_REF}% thường được xem là an toàn.`);
+  }
   if (!bank) return { ltv, dti, notes: out };
   const lim = bank.loan_limit ?? {};
   const name = bank.short_name;
@@ -156,6 +162,7 @@ function Result({ result, onAsk, askLabel }) {
   const { est, bank } = result;
   const { ltv, dti, notes } = checkNotes(result);
   const promo = est.promo_rate != null && est.promo_duration_months > 0;
+  const peak = peakPayment(est);
   const stats = [
     ["Số tiền vay", vnd(est.amount)],
     ["Thời hạn", `${est.years} năm`],
@@ -163,18 +170,23 @@ function Result({ result, onAsk, askLabel }) {
     ["Tổng phải trả", vnd(est.amount + est.total_interest)],
   ];
   if (ltv !== null) stats.push(["Tỷ lệ vay / giá trị nhà", pct(ltv)]);
-  if (dti !== null) stats.push(["Trả nợ / thu nhập", pct(dti)]);
+  if (dti !== null) stats.push([peak ? "Trả nợ / thu nhập (tháng cao nhất)" : "Trả nợ / thu nhập", pct(dti)]);
   const rateText = (r) => String(r).replace(".", ",") + "%/năm";
 
   return (
     <section aria-labelledby="loan-result" className="flex flex-col gap-4 rounded-[18px] bg-mint p-5">
-      <h3 id="loan-result" className="text-[13px] text-muted">
-        {est.method === "reducing_balance" ? "Ước tính trả tháng đầu (cao nhất)" : promo ? "Ước tính trả hàng tháng trong thời gian ưu đãi" : "Ước tính trả hàng tháng"}
-      </h3>
-      <p className="flex flex-wrap items-end gap-x-2.5">
-        <span className="text-[34px] font-light leading-none">{vnd(est.monthly_payment)}</span>
-        <span className="text-base text-muted">/ tháng</span>
-      </p>
+      <h3 id="loan-result" className="text-[13px] text-muted">{paymentHeading(est)}</h3>
+      <div className="flex flex-col gap-1.5">
+        <p className="flex flex-wrap items-end gap-x-2.5">
+          <span className="text-[34px] font-light leading-none">{vnd(est.monthly_payment)}</span>
+          <span className="text-base text-muted">/ tháng</span>
+        </p>
+        {peak && (
+          <p className="text-[13px] text-muted">
+            Cao nhất: tháng {peak.month}, <span className="whitespace-nowrap font-medium text-ink">{vnd(peak.payment)}</span>
+          </p>
+        )}
+      </div>
       <dl className="grid grid-cols-2 gap-2.5">
         {stats.map(([k, v]) => (
           <div key={k} className="rounded-xl bg-white px-3.5 py-3">

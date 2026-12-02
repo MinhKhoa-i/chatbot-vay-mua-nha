@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { ApiError, estimateLoan } from "../lib/api.js";
-import { DEFAULT_RATE, fmtDate, vnd } from "../lib/loan.js";
+import { DEFAULT_RATE, fmtDate, paymentHeading, peakPayment, vnd } from "../lib/loan.js";
 import { Icon, Orb } from "./icons.jsx";
 
 const hasNumbers = (e) => e.monthly_payment != null && e.total_interest != null;
@@ -50,6 +50,7 @@ function EstimateCard({ estimate, onCompare, onAdjust }) {
   }
   const rate = (r) => String(r).replace(".", ",") + "%/năm";
   const promo = est.promo_rate != null && est.promo_duration_months > 0;
+  const peak = peakPayment(est);
   const stats = [
     ["Số tiền vay", vnd(est.amount)],
     ["Thời hạn", `${est.years} năm`],
@@ -57,11 +58,18 @@ function EstimateCard({ estimate, onCompare, onAdjust }) {
   ];
   return (
     <div className={shell}>
-      <p className="text-[13px] text-muted">{est.method === "reducing_balance" ? "Ước tính trả tháng đầu (cao nhất)" : "Ước tính trả hàng tháng"}</p>
-      <p className="flex flex-wrap items-end gap-x-2.5">
-        <span className="text-[34px] font-light leading-none sm:text-[44px]">{vnd(est.monthly_payment)}</span>
-        <span className="text-base text-muted">/ tháng</span>
-      </p>
+      <p className="text-[13px] text-muted">{paymentHeading(est)}</p>
+      <div className="flex flex-col gap-1.5">
+        <p className="flex flex-wrap items-end gap-x-2.5">
+          <span className="text-[34px] font-light leading-none sm:text-[44px]">{vnd(est.monthly_payment)}</span>
+          <span className="text-base text-muted">/ tháng</span>
+        </p>
+        {peak && (
+          <p className="text-[13px] text-muted">
+            Cao nhất: tháng {peak.month}, <span className="whitespace-nowrap font-medium text-ink">{vnd(peak.payment)}</span>
+          </p>
+        )}
+      </div>
       <dl className="grid gap-2.5 sm:grid-cols-3">
         {stats.map(([k, v]) => (
           <div key={k} className="rounded-xl bg-mint px-3.5 py-3">
