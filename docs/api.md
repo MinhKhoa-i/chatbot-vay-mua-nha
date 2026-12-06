@@ -81,7 +81,7 @@ Trả về:
 | `updated_at` | string | Ngày cập nhật dữ liệu dùng để trả lời |
 | `estimate` | object hoặc `null` | Có khi câu trả lời kèm ước tính khoản vay; frontend hiển thị thẻ ước tính |
 
-`estimate` gồm đúng các trường `amount`, `years`, `rate`, `method`, `promo_rate`, `promo_duration_months`, `monthly_payment`, `total_interest`, `updated_at` (cùng ý nghĩa với response của `/api/estimate`, mục 3.3). Backend lấy từ event `done` của `ai_service` và kiểm tra trước khi trả (mục 5), nên khi `estimate` khác `null` thì luôn có đủ `monthly_payment` và `total_interest` là số nguyên ≥ 0. Frontend không tự tính khi chạy với backend thật.
+`estimate` gồm đúng các trường `amount`, `years`, `rate`, `method`, `promo_rate`, `promo_duration_months`, `monthly_payment`, `total_interest`, `updated_at` (cùng ý nghĩa với response của `/api/estimate`, mục 3.3). Khi có ân hạn nợ gốc (`grace_period_months` > 0) thì có thêm `grace_period_months`, `grace_monthly_payment`, `after_grace_monthly_payment` (Issue #87); không có ân hạn thì không có ba trường này. Backend lấy từ event `done` của `ai_service` và kiểm tra trước khi trả (mục 5), nên khi `estimate` khác `null` thì luôn có đủ `monthly_payment` và `total_interest` là số nguyên ≥ 0. Frontend không tự tính khi chạy với backend thật.
 
 **Hiện trạng:** đã đặt biến môi trường `AI_SERVICE_URL` thì backend hỏi `ai_service` theo mục 5 và trả `estimate` lấy từ event `done`; chưa đặt thì trả một câu cố định (dữ liệu mẫu), `estimate: null`.
 
@@ -344,6 +344,7 @@ Mục tiêu: frontend **không đổi** gì, vẫn gọi `POST /api/chat`. Code 
    - `conversation_id` = `session_id` nếu đó là UUID (frontend dùng `crypto.randomUUID()`). Nếu `session_id` là chuỗi khác thì backend đổi thành một UUID cố định theo chuỗi đó (uuid5), nên cùng `session_id` vẫn cùng cuộc trò chuyện. Không gửi `session_id` thì mỗi tin nhắn là một cuộc trò chuyện mới.
 3. Backend đọc SSE đến event `done`, lấy `reply` và `estimate`, rồi trả `{ reply, updated_at, estimate }` cho frontend. Event `delta` bị bỏ qua.
    - `estimate`: backend kiểm tra các trường đầu vào (`amount`, `years`, `rate`, ...) bằng cùng quy tắc của `/api/estimate`. `monthly_payment`, `total_interest` phải là số nguyên ≥ 0; thiếu hoặc sai (số âm, số lẻ, chuỗi) thì backend tự tính lại bằng `calculator.py`. Đầu vào sai thì trả `estimate: null` nhưng vẫn trả `reply`. Trường lạ không có trong hợp đồng bị bỏ.
+   - `grace_period_months` (không bắt buộc): lớn hơn 0 thì backend kiểm tra như `/api/estimate` (nhỏ hơn `years * 12`) và tự tính `grace_monthly_payment`, `after_grace_monthly_payment` bằng `calculator.py`. Ân hạn sai thì trả `estimate: null`, vẫn trả `reply`.
    - `updated_at` của response lấy theo `estimate.updated_at` nếu có, không thì là ngày dữ liệu của backend.
 4. Thử lại tối đa **3 lần** (tính cả lần đầu) với **cùng** `client_request_id` khi: event `error` có `retryable: true` (chờ `retry_after` giây nếu có), lỗi mạng, hết giờ, HTTP 5xx, hoặc luồng kết thúc mà không có `done`. Lỗi `retryable: false` hoặc HTTP 4xx thì dừng ngay. Hết số lần thì backend trả `502`.
 5. Chưa đặt `AI_SERVICE_URL` thì backend giữ câu trả lời mẫu.
@@ -375,5 +376,6 @@ Lưu ý: `max_ltv_percent` tính theo **%** (70), còn `ltv()` trả về **tỷ
 ## 7. Việc còn mở
 - Chế độ mock của frontend tính bằng `schedule()` trong `frontend/src/lib/loan.js`, bản chép của `calculator.py`. Sửa công thức hay câu báo lỗi ở `calculator.py` thì sửa cả bản JS (Định, Sang).
 - `DATA_UPDATED` đang khai báo hai nơi (`backend/app/main.py`, `frontend/src/config.js`). Đổi ngày thì sửa cả hai.
+
 
 
