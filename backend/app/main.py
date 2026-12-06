@@ -314,6 +314,8 @@ def _prepay(req: EstimateRequest) -> Optional[dict]:
 # estimate trong event `done` của ai_service (STT 18): frontend dùng để hiện thẻ ước tính
 ESTIMATE_INPUTS = ("amount", "years", "rate", "method", "promo_rate", "promo_duration_months")
 ESTIMATE_OUTPUTS = ("monthly_payment", "total_interest")
+# Issue #87: chỉ thêm vào thẻ khi có ân hạn nợ gốc
+GRACE_FIELDS = ("grace_period_months", "grace_monthly_payment", "after_grace_monthly_payment")
 
 
 def _is_money(value) -> bool:
@@ -329,6 +331,9 @@ def _estimate_from_done(raw) -> Optional[dict]:
     - `monthly_payment`, `total_interest` phải là số nguyên ≥ 0 (VND); thiếu hoặc sai
       thì backend tự tính bằng calculator.py.
     - Dữ liệu sai thì bỏ qua (trả None) để câu trả lời chat vẫn hiện được.
+    - Issue #87: có ân hạn nợ gốc (`grace_period_months` > 0) thì thẻ có thêm
+      `grace_period_months`, `grace_monthly_payment`, `after_grace_monthly_payment`
+      (backend tính bằng calculator.py). Không có ân hạn thì thẻ giữ nguyên như cũ.
     """
     if raw is None:
         return None
@@ -336,8 +341,14 @@ def _estimate_from_done(raw) -> Optional[dict]:
         params = {key: raw.get(key) for key in ESTIMATE_INPUTS}
         params["method"] = params["method"] or ANNUITY
         params["promo_duration_months"] = params["promo_duration_months"] or 0
+        params["grace_period_months"] = raw.get("grace_period_months") or 0
         req = EstimateRequest(**params)
         source = raw
+        grace_card = {}
+        if req.grace_period_months:
+            # Ân hạn: backend tự tính các số theo tháng ân hạn (ân hạn sai thì estimate() báo lỗi -> bỏ qua)
+            full = estimate(req)
+            grace_card = {key: full[key] for key in GRACE_FIELDS}
         if not all(_is_money(raw.get(key)) for key in ESTIMATE_OUTPUTS):
             # Thiếu số, hoặc số sai (âm, số lẻ, chuỗi...): backend tự tính bằng calculator.py
             if any(raw.get(key) is not None for key in ESTIMATE_OUTPUTS):
@@ -347,6 +358,7 @@ def _estimate_from_done(raw) -> Optional[dict]:
         # Chỉ trả các trường có trong hợp đồng (docs/api.md), bỏ trường lạ
         return {**req.model_dump(include=set(ESTIMATE_INPUTS)),
                 **{key: source[key] for key in ESTIMATE_OUTPUTS},
+                **grace_card,
                 "updated_at": updated if isinstance(updated, str) and updated else DATA_UPDATED}
     except (AttributeError, TypeError, ValueError, HTTPException) as exc:
         logger.warning("Bỏ qua estimate không hợp lệ từ ai_service: %r (%s)", raw, exc)
@@ -432,5 +444,6 @@ def rank(req: RankRequest):
         "updated_at": data.get("updated_at", DATA_UPDATED),
         "is_sample": True,
     }
+
 
 
