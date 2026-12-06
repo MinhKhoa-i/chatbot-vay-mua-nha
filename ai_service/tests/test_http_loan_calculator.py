@@ -32,6 +32,7 @@ async def test_posts_existing_backend_contract_and_uses_returned_values():
         assert json.loads(request.content) == {
             "amount": REQUEST.amount, "years": 20, "rate": 8.5,
             "method": "annuity", "promo_rate": None, "promo_duration_months": 0,
+            "grace_period_months": 0, "property_value": None,
         }
         return httpx.Response(200, json=response_payload())
 
@@ -110,6 +111,7 @@ async def test_posts_method_and_promo_and_accepts_matching_response():
         assert json.loads(request.content) == {
             "amount": 1_500_000_000, "years": 20, "rate": 10.3,
             "method": "reducing_balance", "promo_rate": 6.8, "promo_duration_months": 12,
+            "grace_period_months": 0, "property_value": None,
         }
         return httpx.Response(200, json=promo_payload())
 
@@ -127,4 +129,58 @@ async def test_rejects_response_for_different_method_or_promo(overrides):
     ))
     with pytest.raises(LoanCalculationError) as error:
         await calculator.estimate(PROMO_REQUEST)
+    assert error.value.code == "LOAN_CALCULATION_INVALID_RESPONSE"
+
+
+async def test_posts_grace_period_and_property_value_and_parses_ltv_and_grace_payments():
+    req = LoanEstimateInput(
+        1_200_000_000, 20, Decimal("9"), "reducing_balance",
+        grace_period_months=12, property_value=3_000_000_000,
+    )
+
+    def handler(request):
+        assert json.loads(request.content) == {
+            "amount": 1_200_000_000, "years": 20, "rate": 9.0,
+            "method": "reducing_balance", "promo_rate": None, "promo_duration_months": 0,
+            "grace_period_months": 12, "property_value": 3_000_000_000,
+        }
+        return httpx.Response(200, json={
+            "amount": 1_200_000_000, "years": 20, "rate": 9.0, "method": "reducing_balance",
+            "promo_rate": None, "promo_duration_months": 0, "grace_period_months": 12,
+            "monthly_payment": 9_000_000, "grace_monthly_payment": 9_000_000,
+            "after_grace_monthly_payment": 14_263_158, "ltv_percent": 40.0,
+            "total_interest": 1_138_500_000, "updated_at": "2026-11-30",
+        })
+
+    calculator = HttpLoanCalculator("http://backend.test", transport=httpx.MockTransport(handler))
+    result = await calculator.estimate(req)
+    assert result.grace_monthly_payment == 9_000_000
+    assert result.after_grace_monthly_payment == 14_263_158
+    assert result.ltv_percent == Decimal("40.0")
+
+
+@pytest.mark.parametrize("overrides", [
+    {"grace_period_months": 6},
+    {"grace_monthly_payment": None},
+    {"after_grace_monthly_payment": None},
+    {"ltv_percent": None},
+])
+async def test_rejects_mismatched_or_missing_grace_and_ltv_fields(overrides):
+    req = LoanEstimateInput(
+        1_200_000_000, 20, Decimal("9"), "reducing_balance",
+        grace_period_months=12, property_value=3_000_000_000,
+    )
+    payload = {
+        "amount": 1_200_000_000, "years": 20, "rate": 9.0, "method": "reducing_balance",
+        "promo_rate": None, "promo_duration_months": 0, "grace_period_months": 12,
+        "monthly_payment": 9_000_000, "grace_monthly_payment": 9_000_000,
+        "after_grace_monthly_payment": 14_263_158, "ltv_percent": 40.0,
+        "total_interest": 1_138_500_000, "updated_at": "2026-11-30",
+        **overrides,
+    }
+    calculator = HttpLoanCalculator("http://backend.test", transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, json=payload),
+    ))
+    with pytest.raises(LoanCalculationError) as error:
+        await calculator.estimate(req)
     assert error.value.code == "LOAN_CALCULATION_INVALID_RESPONSE"

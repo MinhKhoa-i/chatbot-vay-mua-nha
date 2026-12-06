@@ -36,10 +36,14 @@ class MarkdownPromptCatalog:
                 PromptName.RETRIEVAL_QUERY: {"previous_questions": "", "text": ""},
                 PromptName.GENERAL_GUIDANCE: {},
                 PromptName.ESTIMATE_QUESTIONS: {"fields": ""},
-                PromptName.ESTIMATE_CONFIRMATION: {"amount": "", "years": "", "rate_text": "", "method_text": ""},
+                PromptName.ESTIMATE_CONFIRMATION: {
+                    "property_line": "", "amount": "", "years": "", "rate_text": "",
+                    "method_text": "", "grace_text": "",
+                },
                 PromptName.ESTIMATE_RESULT: {
-                    "amount": "", "years": "", "rate_text": "", "method_text": "", "payment_label": "",
-                    "monthly_payment": "", "total_interest": "", "payment_note": "",
+                    "property_line": "", "amount": "", "years": "", "rate_text": "",
+                    "method_text": "", "grace_text": "", "ltv_line": "", "payment_lines": "",
+                    "total_interest": "", "payment_note": "",
                 },
                 PromptName.ESTIMATE_PROMO_TOO_LONG: {"promo_duration_months": "", "years": ""},
                 PromptName.BANK_COMPARE_QUESTIONS: {"fields_question": "", "assumed_rate_question": ""},

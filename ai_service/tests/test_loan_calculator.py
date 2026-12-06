@@ -46,7 +46,8 @@ def test_estimate_posts_contract_and_maps_response():
     assert str(seen[0].url) == "http://backend.test/api/estimate"
     assert seen[0].method == "POST"
     assert seen[0].read().decode() == (
-        '{"amount":12000000,"years":20,"rate":8.5,"method":"annuity","promo_rate":null,"promo_duration_months":0}'
+        '{"amount":12000000,"years":20,"rate":8.5,"method":"annuity",'
+        '"promo_rate":null,"promo_duration_months":0,"grace_period_months":0,"property_value":null}'
     )
     assert result.request == request()
     assert result.monthly_payment == 104_000

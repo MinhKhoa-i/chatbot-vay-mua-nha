@@ -5,7 +5,10 @@ from typing import Literal
 from app.domain.entities.loan_estimate import REPAYMENT_METHODS, LoanEstimateInput
 
 EstimateAction = Literal["update", "confirm", "cancel", "unsupported", "unrelated"]
-ESTIMATE_FIELDS = frozenset({"amount", "years", "rate", "method", "promo_rate", "promo_duration_months"})
+ESTIMATE_FIELDS = frozenset({
+    "amount", "years", "rate", "method", "promo_rate", "promo_duration_months",
+    "grace_period_months", "property_value",
+})
 
 
 def _is_int(value) -> bool:
@@ -37,6 +40,8 @@ class EstimateSession:
     method: str | None = None
     promo_rate: Decimal | None = None
     promo_duration_months: int | None = None
+    grace_period_months: int = 0
+    property_value: int | None = None
 
     def __post_init__(self) -> None:
         if self.amount is not None and (not _is_int(self.amount) or self.amount <= 0):
@@ -52,6 +57,10 @@ class EstimateSession:
             raise ValueError("promo_duration_months must be a non-negative integer")
         if self.promo_duration_months == 0 and self.promo_rate is not None:
             raise ValueError("promo_rate requires promo_duration_months")
+        if not _is_int(self.grace_period_months) or self.grace_period_months < 0:
+            raise ValueError("grace_period_months must be a non-negative integer")
+        if self.property_value is not None and (not _is_int(self.property_value) or self.property_value <= 0):
+            raise ValueError("property_value must be a positive integer")
         if self.status not in {"collecting", "awaiting_confirmation", "completed", "idle"}:
             raise ValueError("Invalid estimate status")
         if self.status in {"awaiting_confirmation", "completed"}:
@@ -85,6 +94,11 @@ class EstimateSession:
         return bool(self.years and self.promo_duration_months
                     and self.promo_duration_months > self.years * 12)
 
+    @property
+    def grace_exceeds_term(self) -> bool:
+        return bool(self.years and self.grace_period_months
+                    and self.grace_period_months >= self.years * 12)
+
     def updated(self, updates: dict) -> "EstimateSession":
         if not set(updates) <= ESTIMATE_FIELDS:
             raise ValueError("Unknown estimate field")
@@ -101,6 +115,7 @@ class EstimateSession:
             raise ValueError("Incomplete estimate")
         return LoanEstimateInput(
             self.amount, self.years, self.rate, self.method, self.promo_rate, self.promo_duration_months,
+            self.grace_period_months, self.property_value,
         )
 
 

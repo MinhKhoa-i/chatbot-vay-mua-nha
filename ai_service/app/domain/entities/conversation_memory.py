@@ -94,8 +94,11 @@ class ConversationMemory:
         promo_duration_months: int | None,
         repayment_method: str | None,
         source_seq: int,
+        property_value: int | None = None,
+        grace_period_months: int | None = None,
     ) -> "ConversationMemory":
         updated_years = years if years is not None else self.years
+        next_grace = self.grace_period_months if grace_period_months is None else grace_period_months
         return replace(
             self,
             amount=amount if amount is not None else self.amount,
@@ -106,15 +109,15 @@ class ConversationMemory:
             promo_rate=promo_rate,
             promo_duration_months=promo_duration_months,
             repayment_method=repayment_method if repayment_method is not None else self.repayment_method,
+            property_value=property_value if property_value is not None else self.property_value,
             prepay_month=(
                 self.prepay_month
                 if years is None or self.prepay_month is None or self.prepay_month < years * 12
                 else None
             ),
             grace_period_months=(
-                self.grace_period_months
-                if years is None or self.grace_period_months is None
-                or self.grace_period_months < years * 12
+                next_grace
+                if updated_years is None or next_grace is None or next_grace < updated_years * 12
                 else None
             ),
             source_seq=source_seq,
@@ -159,6 +162,7 @@ class ConversationMemory:
         has_facts = any((
             self.amount, self.years, self.user_provided_rate, self.promo_rate,
             self.promo_duration_months, self.repayment_method,
+            self.property_value, self.grace_period_months,
         ))
         return EstimateSession(
             amount=self.amount,
@@ -167,6 +171,8 @@ class ConversationMemory:
             method=self.repayment_method,
             promo_rate=self.promo_rate,
             promo_duration_months=self.promo_duration_months,
+            grace_period_months=self.grace_period_months or 0,
+            property_value=self.property_value,
             status="collecting" if has_facts else "idle",
         )
 

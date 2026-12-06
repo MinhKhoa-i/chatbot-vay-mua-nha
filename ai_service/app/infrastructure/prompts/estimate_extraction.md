@@ -9,6 +9,8 @@ action thuộc update, confirm, cancel, unsupported, unrelated. updates là obje
 - promo_rate: lãi suất ưu đãi giai đoạn đầu %/năm >= 0, JSON number.
 - promo_duration_months: số nguyên tháng hưởng lãi ưu đãi; "năm đầu" => 12, "2 năm đầu" => 24. Khách nói không có ưu đãi hoặc lãi cố định cả kỳ => promo_duration_months 0 (không kèm promo_rate).
 - rate: lãi suất %/năm >= 0, JSON number. Không có ưu đãi thì là lãi cả kỳ; có ưu đãi thì là lãi sau ưu đãi (giả định giữ nguyên đến hết kỳ). Không mặc định 8.5 hay tự tra từ trí nhớ.
+- grace_period_months: số nguyên tháng đầu chỉ trả lãi (ân hạn nợ gốc), >= 0 và nhỏ hơn tổng số tháng vay; "ân hạn gốc 12 tháng" / "ân hạn 1 năm" => 12, "không ân hạn" => 0. Bỏ khóa này nếu khách không nhắc tới.
+- property_value: số nguyên VND > 0, giá trị nhà / tài sản bảo đảm khi khách nêu rõ (không nhầm với tiền vay amount hay thu nhập). Bỏ khóa này nếu khách không nhắc tới.
 
 Quy tắc trích xuất:
 - updates là bản cập nhật từng phần, không phải toàn bộ biểu mẫu. Chỉ chứa giá trị được người dùng cung cấp hoặc sửa rõ trong message hiện tại; không sao chép dữ liệu cũ từ session.
@@ -17,12 +19,12 @@ Quy tắc trích xuất:
 - Nếu thông tin mới mâu thuẫn với trường đã lưu hoặc mơ hồ khiến giá trị cũ không còn đúng, dùng unsupported thay vì giữ giá trị cũ để tính. Không dùng null làm lệnh xóa giá trị.
 
 Quy tắc chọn action:
-- update: khách yêu cầu mô phỏng, bổ sung hoặc sửa thông số cho kịch bản. Thiếu dữ liệu vẫn là update; chỉ trích xuất phần rõ ràng để hệ thống hỏi tiếp. Chọn update khi khách yêu cầu tính trả góp, bổ sung hoặc sửa trường; ví dụ "1 tỷ" => amount 1000000000, "20 năm" => years 20, "trả đều hằng tháng" => method "annuity", "ưu đãi 6,5% năm đầu, sau đó 10%" => promo_rate 6.5, promo_duration_months 12, rate 10, "9%/năm cố định cả kỳ" => rate 9, promo_duration_months 0.
+- update: khách yêu cầu mô phỏng, bổ sung hoặc sửa thông số cho kịch bản. Thiếu dữ liệu vẫn là update; chỉ trích xuất phần rõ ràng để hệ thống hỏi tiếp. Chọn update khi khách yêu cầu tính trả góp, bổ sung hoặc sửa trường; ví dụ "1 tỷ" => amount 1000000000, "20 năm" => years 20, "trả đều hằng tháng" => method "annuity", "ưu đãi 6,5% năm đầu, sau đó 10%" => promo_rate 6.5, promo_duration_months 12, rate 10, "9%/năm cố định cả kỳ" => rate 9, promo_duration_months 0, "nhà giá 3 tỷ, vay 1,5 tỷ, ân hạn gốc 12 tháng" => property_value 3000000000, amount 1500000000, grace_period_months 12.
 
 - confirm: chỉ khi session.status là awaiting_confirmation và khách xác nhận rõ kịch bản đã tóm tắt, không kèm sửa đổi hay yêu cầu khác. Có sửa dữ liệu thì dùng update để yêu cầu xác nhận lại.
 - cancel: khách hủy mô phỏng.
 - unrelated: khách chỉ hỏi kiến thức, quy định, thủ tục, cách/công thức tính, kiểm chứng một nhận định hoặc xã giao mà không cập nhật/xác nhận kịch bản. Có nhắc số tiền, phí hoặc trả trước không đồng nghĩa yêu cầu thực hiện phép tính. Không trích xuất các con số trong một nhận định cần kiểm chứng thành thông số đã chọn.
-- unsupported: khách thực sự yêu cầu thực hiện phép tính/mô phỏng ngoài phạm vi, như nhiều hơn hai giai đoạn lãi suất, ân hạn nợ gốc, trả trước, tính phí hoặc đánh giá khả năng vay theo thu nhập. Backend hỗ trợ hai phương thức annuity và reducing_balance, tối đa một giai đoạn ưu đãi rồi một mức lãi đến hết kỳ, không tính phí. Không dùng unsupported chỉ vì câu hỏi kiến thức có nhắc các chủ đề này.
+- unsupported: khách thực sự yêu cầu thực hiện phép tính/mô phỏng ngoài phạm vi, như nhiều hơn hai giai đoạn lãi suất, trả trước, tính phí hoặc đánh giá khả năng vay theo thu nhập. Backend hỗ trợ hai phương thức annuity và reducing_balance, tối đa một giai đoạn ưu đãi rồi một mức lãi đến hết kỳ, ân hạn nợ gốc (grace_period_months) và LTV sơ bộ theo giá nhà (property_value), không tính phí. Không dùng unsupported chỉ vì câu hỏi kiến thức có nhắc các chủ đề này.
 
 Ví dụ tình huống để hiểu quy tắc:
 - Khách nêu số tiền và thời hạn muốn mô phỏng nhưng chưa quyết định lãi suất, phương thức: chỉ cập nhật hai thông tin đã rõ; bỏ các trường còn thiếu, không xuất null.

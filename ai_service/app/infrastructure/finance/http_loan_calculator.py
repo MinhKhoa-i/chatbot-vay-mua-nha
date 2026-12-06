@@ -33,6 +33,8 @@ class HttpLoanCalculator:
                     "method": request.method,
                     "promo_rate": None if request.promo_rate is None else float(request.promo_rate),
                     "promo_duration_months": request.promo_duration_months,
+                    "grace_period_months": request.grace_period_months,
+                    "property_value": request.property_value,
                 })
                 response.raise_for_status()
                 payload = response.json()
@@ -63,13 +65,32 @@ class HttpLoanCalculator:
                 raise ValueError("unexpected promo_rate")
         elif cls._parse_number(promo_rate, "promo_rate") != request.promo_rate:
             raise ValueError("response does not match request")
-        if cls._parse_integer(payload.get("promo_duration_months", 0), "promo_duration_months")                 != request.promo_duration_months:
+        if cls._parse_integer(payload.get("promo_duration_months", 0), "promo_duration_months") != request.promo_duration_months:
             raise ValueError("response does not match request")
+        if cls._parse_integer(payload.get("grace_period_months", 0), "grace_period_months") != request.grace_period_months:
+            raise ValueError("response does not match request")
+        grace_monthly = payload.get("grace_monthly_payment")
+        after_grace_monthly = payload.get("after_grace_monthly_payment")
+        if request.grace_period_months:
+            grace_monthly = cls._parse_integer(grace_monthly, "grace_monthly_payment")
+            after_grace_monthly = cls._parse_integer(after_grace_monthly, "after_grace_monthly_payment")
+        elif grace_monthly is not None or after_grace_monthly is not None:
+            raise ValueError("unexpected grace payment fields")
+        ltv_raw = payload.get("ltv_percent")
+        if request.property_value is not None:
+            ltv_percent = cls._parse_number(ltv_raw, "ltv_percent")
+        else:
+            if ltv_raw is not None:
+                raise ValueError("unexpected ltv_percent")
+            ltv_percent = None
         return LoanEstimateResult(
             request=request,
             monthly_payment=cls._parse_integer(payload.get("monthly_payment"), "monthly_payment"),
             total_interest=cls._parse_integer(payload.get("total_interest"), "total_interest"),
             updated_at=payload.get("updated_at"),
+            grace_monthly_payment=grace_monthly,
+            after_grace_monthly_payment=after_grace_monthly,
+            ltv_percent=ltv_percent,
         )
 
     @staticmethod
