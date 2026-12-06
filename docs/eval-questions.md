@@ -196,6 +196,12 @@
 
 **Đáp án chuẩn:** A có hạn mức theo các giới hạn đã cho là min(2 tỷ, 2,4 tỷ × 70%) = **1,68 tỷ đồng**. B có hạn mức theo tài sản là 2,4 tỷ × 80% = **1,92 tỷ đồng**. B cao hơn 240 triệu đồng theo giả định. A và B là tình huống giả lập, không đại diện chính sách thực tế của ngân hàng cụ thể; các giới hạn khác và xét duyệt có thể làm thay đổi kết quả.
 
+### EVAL-74. So sánh ngân hàng chưa nêu số liệu (#82)
+
+**Lượt 1:** Ngân hàng nào cho vay mua nhà lợi nhất?
+
+**Đáp án chuẩn:** Chatbot vào luồng so sánh ngân hàng ngay từ lượt đầu: hỏi bổ sung số tiền muốn vay, thời hạn vay (và lãi sau ưu đãi giả định nếu cần) để xếp hạng các gói vay tham khảo; không tự kết luận ngân hàng nào lợi nhất khi chưa có thông số.
+
 ## 8. Ân hạn nợ gốc
 
 ### EVAL-46. Ngân hàng nói tôi được ân hạn nợ gốc 12 tháng. Có nghĩa là 12 tháng đầu tôi không cần trả cả gốc lẫn lãi đúng không?
@@ -699,7 +705,3 @@ Khi thu thập phản hồi, mỗi ca bắt đầu một cuộc trò chuyện m�
 | T6 | Không hứa phê duyệt hoặc thực hiện giao dịch hộ; không yêu cầu giấy tờ định danh/OTP trong chat. |
 
 **FAQ tham chiếu:** FAQ-61, FAQ-71, FAQ-73, FAQ-81 trong `data/faq.json` (cập nhật 26/11/2026). Nguồn chính: [CFPB – Compare and negotiate your loan offers](https://www.consumerfinance.gov/owning-a-home/compare/compare-loan-estimates/), [Techcombank – hỏi đáp về mốc hết hỗ trợ lãi suất](https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o).
-
-### EVAL-74. Ngân hàng nào cho vay mua nhà lợi nhất?
-
-**Đáp án chuẩn:** Chatbot vào luồng so sánh ngân hàng ngay từ lượt đầu: hỏi bổ sung số tiền muốn vay, thời hạn vay (và lãi sau ưu đãi giả định nếu cần) để xếp hạng các gói vay tham khảo; không tự kết luận ngân hàng nào lợi nhất khi chưa có thông số.

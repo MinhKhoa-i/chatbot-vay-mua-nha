@@ -559,6 +559,7 @@ class PostgresConversationRepository(ChatTurnRepository):
             "method": estimate.request.method,
             "promo_rate": None if estimate.request.promo_rate is None else float(estimate.request.promo_rate),
             "promo_duration_months": estimate.request.promo_duration_months,
+            "grace_period_months": estimate.request.grace_period_months,
             "monthly_payment": estimate.monthly_payment,
             "total_interest": estimate.total_interest,
             "updated_at": estimate.updated_at,
