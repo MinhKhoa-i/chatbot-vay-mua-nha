@@ -8,7 +8,10 @@ from dataclasses import asdict
 from app.application.services.chat_response_policy import ChatResponsePolicy
 from app.application.services.request_fingerprint import chat_request_fingerprint
 from app.application.services.retrieval_query import RetrievalQueryBuilder
-from app.application.use_cases.bank_compare_numbers import bank_compare_numbers_match
+from app.application.use_cases.bank_compare_numbers import (
+    bank_compare_numbers_match,
+    retrieval_numbers_match,
+)
 from app.application.use_cases.compare_banks import CompareBanksUseCase
 from app.application.use_cases.estimate_loan import EstimateLoanUseCase
 from app.domain.ports.loan_calculator import LoanCalculationError
@@ -25,6 +28,12 @@ from app.domain.ports.prompt_catalog import PromptCatalog, PromptName
 
 logger = logging.getLogger(__name__)
 _CITATION_LABEL_PATTERN = re.compile(r"\[(\d+)\]")
+_RETRIEVAL_NUMBER_FALLBACK = (
+    "Mình chưa thể đưa ra con số tính toán cụ thể vì nguyên tắc hệ thống không tự tính nhẩm ngoài "
+    "tài liệu đã xác minh. Nếu bạn cần ước tính khoản trả nợ theo kịch bản riêng, hãy cung cấp số tiền vay, "
+    "thời hạn, phương thức trả nợ và lãi suất giả định để dùng công cụ mô phỏng, hoặc xác nhận trực tiếp với ngân hàng.\n\n"
+    "Lưu ý: Thông tin chỉ mang tính tham khảo và nên xác nhận trực tiếp với ngân hàng tại thời điểm vay."
+)
 
 
 def _cited_sources(answer: str, citations: tuple[str, ...]) -> tuple[str, ...]:
@@ -192,7 +201,7 @@ class StreamChatUseCase:
                             knowledge_context=grounded.prompt_context,
                         ):
                             answer_parts.append(fragment)
-                            if intent != ChatIntent.BANK_COMPARE:
+                            if intent not in {ChatIntent.BANK_COMPARE, ChatIntent.RETRIEVAL}:
                                 yield ChatEvent("delta", {"text": fragment})
                 except TimeoutError as exc:
                     raise ChatProviderUnavailable(code="MODEL_TIMEOUT") from exc
@@ -202,6 +211,21 @@ class StreamChatUseCase:
                     logger.warning("BANK_COMPARE_NUMBER_MISMATCH")
                     answer = bank_compare_turn.answer
                 yield ChatEvent("delta", {"text": answer})
+            elif intent == ChatIntent.RETRIEVAL and deterministic is None:
+                sources = (
+                    request.text,
+                    *(content for role, content in snapshot.history if role == "user"),
+                    memory_context,
+                    grounded.prompt_context,
+                    *grounded.citations,
+                )
+                if not retrieval_numbers_match(answer, sources=sources):
+                    logger.warning("RETRIEVAL_NUMBER_MISMATCH")
+                    answer = _RETRIEVAL_NUMBER_FALLBACK
+                    yield ChatEvent("delta", {"text": answer})
+                else:
+                    for fragment in answer_parts:
+                        yield ChatEvent("delta", {"text": fragment})
             cited_sources = _cited_sources(answer, grounded.citations)
             if cited_sources and deterministic is None:
                 citation_footer = "\n\nNguồn tham khảo: " + "; ".join(cited_sources)

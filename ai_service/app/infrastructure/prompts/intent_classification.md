@@ -30,7 +30,7 @@ Ví dụ tình huống:
 - Người dùng hỏi cần thông báo và chuẩn bị giấy tờ gì khi muốn tất toán: retrieval, không phải estimate.
 - Người dùng thuật lại một điều kiện miễn phí nghe từ môi giới và muốn biết có áp dụng rộng rãi không: retrieval.
 - Người dùng yêu cầu so sánh khoản trả hàng tháng giữa hai thời hạn do họ chọn: estimate.
-- Người dùng muốn tính phí phạt cho một khoản tất toán cụ thể: estimate; không tự tính bằng mô hình.
+- Người dùng muốn tính phí phạt cho một khoản tất toán cụ thể, tính LTV hoặc hạn mức từ số liệu cụ thể: estimate; không tự tính bằng mô hình.
 - Người dùng yêu cầu xếp hạng ngân hàng cho khoản vay cụ thể: bank_compare.
 - Người dùng chỉ bổ sung thời hạn sau khi bot hỏi trong phiên estimate hoặc bank_compare: giữ ý định của phiên tương ứng.
 - Dùng lịch sử và bộ nhớ để hiểu câu hỏi tiếp nối. Nếu người dùng hỏi về dữ kiện họ đã cung cấp hoặc vì sao trợ lý biết dữ kiện đó, chọn general; nếu hỏi độ đúng của chính sách/nghiệp vụ ngân hàng, chọn retrieval.
