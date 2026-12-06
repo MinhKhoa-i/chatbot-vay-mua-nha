@@ -704,3 +704,33 @@ async def test_eval50_three_turn_retrieval_to_estimate_uses_history_without_reas
     assert calculator.calls[0].property_value == 2_500_000_000
     assert "13.055.556 VND" in t4[0].data["text"]
     assert "LTV) sơ bộ: 40%" in t4[0].data["text"]
+
+
+async def test_cancel_estimate_clears_memory_and_new_session_asks_again():
+    repository = EstimateRepository()
+    calculator = Calculator()
+    extractor = Extractor(
+        EstimateExtraction("update", {"amount": 1_500_000_000, "years": 20}),
+        EstimateExtraction("cancel", {}),
+        EstimateExtraction("update", {}),
+    )
+    case = StreamChatUseCase(
+        FakeCompletion(), repository, prompts=get_prompt_catalog(),
+        classifier=StubIntentClassifier(ChatIntent.ESTIMATE),
+        retrieval=FakeRetrieval(error=AssertionError("must not retrieve")),
+        estimate=EstimateLoanUseCase(extractor, calculator, get_prompt_catalog()),
+    )
+
+    _ = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Vay 1,5 tỷ trong 20 năm", None))]
+    assert repository.conversation_memory.amount == 1_500_000_000
+
+    _ = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Hủy", None))]
+    assert repository.estimate_session == EstimateSession()
+    assert repository.conversation_memory.amount is None
+    assert repository.conversation_memory.years is None
+
+    restarted = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Tính khoản vay mới", None))]
+    assert extractor.calls[-1][1] == EstimateSession()
+    assert "số tiền muốn vay" in restarted[0].data["text"]
+    assert "thời hạn vay" in restarted[0].data["text"]
+    assert "không lấy lại số liệu trước lượt hủy" in get_prompt_catalog().get(PromptName.ESTIMATE_EXTRACTION)

@@ -249,7 +249,12 @@ class StreamChatUseCase:
         bank_compare_state,
         source_seq: int,
     ) -> ConversationMemory | None:
-        if estimate_state is not None and estimate_state.status != "idle":
+        if estimate_state is not None:
+            if estimate_state.status == "idle":
+                return ConversationMemory(
+                    verified_rate=snapshot.conversation_memory.verified_rate,
+                    source_seq=source_seq,
+                )
             return snapshot.conversation_memory.merge_estimate(
                 amount=estimate_state.amount,
                 years=estimate_state.years,
