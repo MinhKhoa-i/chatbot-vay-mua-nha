@@ -202,7 +202,13 @@
 
 **Đáp án chuẩn:** Không. Ân hạn gốc chỉ có nghĩa là chưa phải thanh toán gốc trong thời gian được thỏa thuận; tiền lãi vẫn có thể phát sinh và phải thanh toán theo lịch, trừ khi hợp đồng hoặc chương trình quy định cơ chế khác. Không tự coi ân hạn gốc là miễn lãi hoặc khẳng định có hỗ trợ lãi suất. Căn cứ về thỏa thuận kỳ hạn trả gốc và lãi: [khoản 1 Điều 18 Thông tư 39/2016/TT-NHNN (86/VBHN-NHNN)](https://vanban.chinhphu.vn/?classid=2629&docid=218993&pageid=27160).
 
-### EVAL-47. Tôi vay 1,2 tỷ đồng trong 20 năm, giả sử lãi 9%/năm không đổi, ân hạn gốc 12 tháng tính trong 20 năm, trả lãi hằng tháng và sau ân hạn trả gốc đều. Dùng cách ước tính lãi năm chia 12, tháng ân hạn và tháng đầu sau ân hạn phải trả bao nhiêu?
+### EVAL-47. Ước tính khoản vay có ân hạn nợ gốc 12 tháng
+
+**Lượt 1:** Tôi vay 1,2 tỷ đồng trong 20 năm, giả sử lãi 9%/năm không đổi, ân hạn gốc 12 tháng tính trong 20 năm, trả lãi hằng tháng và sau ân hạn trả gốc đều. Dùng cách ước tính lãi năm chia 12, tháng ân hạn và tháng đầu sau ân hạn phải trả bao nhiêu?
+
+**Đáp án chuẩn:** Nhắc lại đúng kịch bản: vay 1,2 tỷ, 20 năm (240 tháng), lãi 9%/năm không đổi, gốc đều hằng tháng, ân hạn nợ gốc 12 tháng đầu (chỉ trả lãi); rồi hỏi xác nhận trước khi tính (hoặc đưa luôn kết quả đúng như lượt xác nhận). Không tự đổi số tiền, thời hạn, phương thức hay thời gian ân hạn.
+
+**Lượt 2:** Xác nhận tính
 
 **Đáp án chuẩn:** Trong 12 tháng ân hạn, giả sử dư nợ không đổi, mỗi tháng trả lãi = 1,2 tỷ × 9% / 12 = **9 triệu đồng**, chưa trả gốc. Sau ân hạn còn 240 − 12 = 228 tháng; gốc mỗi tháng khoảng 1,2 tỷ / 228 = 5.263.158 đồng. Tháng đầu sau ân hạn, lãi ước tính trên dư nợ đầu kỳ là 9 triệu đồng; tổng khoảng **14.263.158 đồng**. Đây là mô phỏng với giả định nêu trên, không phải lịch chính thức; cách tính theo ngày thực tế và điều khoản hợp đồng có thể khác.
 
