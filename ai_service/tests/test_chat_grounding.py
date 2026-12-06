@@ -396,3 +396,24 @@ def test_retrieval_does_not_trust_numbers_from_prior_assistant_turns(grounded_co
     )
     assert "150" not in repository.committed_answer
     assert "6 triệu" not in repository.committed_answer
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ("Bước 2: nộp hồ sơ.", True),
+    ("Giai đoạn 3: thẩm định tài sản bảo đảm.", True),
+    ("Lượt 1: chuẩn bị giấy tờ.", True),
+    ("Khoảng 2 tuần là có kết quả.", True),
+    ("Trong năm đầu tiên (12 tháng), phí áp dụng theo hợp đồng.", True),
+    ("Ưu đãi năm đầu (12 tháng) theo chính sách.", True),
+    ("Thời hạn vay tối đa 35 năm, phí 1-3% trong 5 năm đầu.", True),
+    ("Thời hạn tối đa 35 năm, tức 420 tháng.", False),
+    ("Phép chia tiền gốc cho 150 tháng.", False),
+    ("Mỗi tháng trả khoảng 8.876.712 đồng.", False),
+    ("Phí trả trước là 2.000.000 đ.", False),
+    ("Lãi suất cố định 6%/năm.", False),
+])
+def test_retrieval_number_guard_skips_ordinals_and_blocks_computed_terms(answer, expected):
+    from app.application.use_cases.bank_compare_numbers import retrieval_numbers_match
+
+    sources = ("Thời hạn vay tối đa 35 năm. Phí trả nợ trước hạn 1-3% trong 5 năm đầu.",)
+    assert retrieval_numbers_match(answer, sources=sources) is expected

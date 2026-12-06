@@ -9,7 +9,16 @@ _NUMBER_PATTERN = re.compile(r"([+-]?\d+(?:[.,]\d+)*)(?:\s*(tỷ|tỉ|triệu|ng
 _DATE_PATTERN = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _RANGE_HYPHEN_PATTERN = re.compile(r"(?<=\d)-(?=\d)")
 _CITATION_PATTERN = re.compile(r"\[\d+\]")
-_LIST_ORDINAL_PATTERN = re.compile(r"(?m)^\s*\d+[.)]\s+")
+_FIRST_YEAR_12_MONTHS = re.compile(
+    r"\b(?:năm đầu(?:\s+tiên)?|một năm|1 năm|mỗi năm)\s*\(\s*12\s*tháng\s*\)",
+    re.IGNORECASE,
+)
+_RETRIEVAL_UNIT_SPAN = re.compile(
+    r"(?:[+-]?\d+(?:[.,]\d+)*(?:\s*(?:[-–]|đến|tới)\s*[+-]?\d+(?:[.,]\d+)*)?)"
+    r"\s*(?:(?:tỷ|tỉ|triệu|nghìn|ngàn|vnd|vnđ|đồng|tháng|năm)\b|đ(?![a-zA-ZÀ-ỹ])|%)"
+    r"|[+-]?\d{1,3}(?:[.,]\d{3}){2,}\b",
+    re.IGNORECASE,
+)
 _MONEY_UNITS = {"tỷ": 1_000_000_000, "tỉ": 1_000_000_000, "triệu": 1_000_000, "nghìn": 1_000, "ngàn": 1_000}
 
 
@@ -61,16 +70,23 @@ def bank_compare_numbers_match(
 
 
 def retrieval_numbers_match(answer: str, *, sources: tuple[str, ...]) -> bool:
-    """Every numeric value in a retrieval reply must appear in the question, memory, or sources.
+    """Every money/rate/term number in a retrieval reply must appear in the question, memory, or sources.
 
-    shortcut: checks numeric values only, not unit/entity associations; keep prompt grounding rules too.
+    shortcut: checks numeric values on financial/term units and grouped amounts (skips structural
+    ordinals like 'Bước 2' and 'năm đầu (12 tháng)'); keep prompt grounding rules too.
     """
-    cleaned_answer = _LIST_ORDINAL_PATTERN.sub("", _CITATION_PATTERN.sub("", answer))
-    cleaned_answer = _RANGE_HYPHEN_PATTERN.sub(" ", cleaned_answer)
+    cleaned_answer = _FIRST_YEAR_12_MONTHS.sub("", _CITATION_PATTERN.sub("", answer))
+    checked = {
+        number
+        for match in _RETRIEVAL_UNIT_SPAN.finditer(cleaned_answer)
+        for number in _numbers(_RANGE_HYPHEN_PATTERN.sub(" ", match.group(0)))
+    }
+    if not checked:
+        return True
     allowed = {
         number
         for source in sources
         if source
         for number in _numbers(_RANGE_HYPHEN_PATTERN.sub(" ", _CITATION_PATTERN.sub("", source)))
     }
-    return _numbers(cleaned_answer) <= allowed
+    return checked <= allowed
