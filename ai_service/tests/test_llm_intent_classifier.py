@@ -185,11 +185,17 @@ async def test_orchestration_classifies_once_with_committed_history():
 
 def test_prompts_distinguish_bank_comparison_from_bank_knowledge_requests():
     intent_prompt = get_prompt_catalog().get("intent_classification")
+    extract_prompt = get_prompt_catalog().get("bank_compare_extraction")
 
     assert "bank_compare: người dùng muốn xếp hạng hoặc so sánh chi phí vay" in intent_prompt
+    assert "“Ngân hàng nào cho vay mua nhà lợi nhất?” → bank_compare." in intent_prompt
+    assert "“Vay mua nhà ngân hàng nào rẻ nhất?” → bank_compare." in intent_prompt
+    assert "“Nên chọn ngân hàng nào để vay mua nhà?” → bank_compare." in intent_prompt
     assert "“BIDV cần hồ sơ gì?” → retrieval." in intent_prompt
     assert "Không tự chọn hoặc suy diễn lãi suất giả định cho khách." in intent_prompt
     assert "giá trị general, retrieval, estimate hoặc bank_compare" in intent_prompt
+    assert "“Ngân hàng nào cho vay mua nhà lợi nhất?”" in extract_prompt
+    assert '{"action":"update","updates":{}}' in extract_prompt
 
 
 def test_prompts_distinguish_prepayment_knowledge_from_calculation_requests():

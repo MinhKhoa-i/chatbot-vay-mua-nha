@@ -124,7 +124,7 @@ async def test_complete_single_message_ranks_immediately_and_renders_backend_val
     assert turn.session.status == "completed"
     assert turn.result is result
     assert "Agribank" in turn.answer and "466.928.374" in turn.answer
-    assert "14.475.325" in turn.answer and "2026-11-16" in turn.answer
+    assert "14.475.325" in turn.answer and "16/11/2026" in turn.answer
     assert "VPBank: Không đủ thời hạn" in turn.answer
     assert "dữ liệu mẫu" in turn.answer
     assert "khoản trả tháng đầu 14.475.325 VND" in turn.answer
@@ -249,7 +249,10 @@ async def test_result_formats_backend_assumptions_and_optional_scenario_details(
 
     turn = await case.execute("so sánh", BankCompareSession())
 
-    assert "floating_rate = 10%/năm" in turn.answer
+    assert "lãi sau ưu đãi giả định 10%/năm" in turn.answer
+    assert "floating_rate" not in turn.answer
+    assert "phải ghi" not in turn.answer
+    assert "16/11/2026" in turn.answer and "2026-11-16" not in turn.answer
     assert "ngân hàng này giả định sử dụng lãi thả nổi 10%/năm" in turn.answer
     assert "ân hạn gốc 6 tháng" in turn.answer
     assert "giá trị nhà 2.000.000.000 VND" in turn.answer
@@ -392,3 +395,20 @@ async def test_extractor_sends_missing_fields_and_last_assistant_message_for_sho
     assert user_payload["last_assistant_message"] == prompt_question
     assert user_payload["message"] == "5%"
     assert result == BankCompareExtraction("update", {"assumed_floating_rate": Decimal("5")})
+
+
+@pytest.mark.asyncio
+async def test_best_bank_question_without_numbers_starts_bank_compare_collection():
+    ranker = Ranker()
+    case = CompareBanksUseCase(
+        Extractor(BankCompareExtraction("update", {})), ranker, get_prompt_catalog(),
+    )
+
+    turn = await case.execute("Ngân hàng nào cho vay mua nhà lợi nhất?", BankCompareSession())
+
+    assert turn.handled is True
+    assert turn.session.status == "collecting"
+    assert ranker.calls == []
+    assert "số tiền muốn vay" in turn.answer
+    assert "thời hạn vay" in turn.answer
+    assert "lãi sau ưu đãi" in turn.answer

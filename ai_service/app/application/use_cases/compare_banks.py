@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import Decimal
 
 from app.domain.entities.bank_compare_session import BankCompareSession
@@ -11,6 +12,9 @@ from app.domain.ports.prompt_catalog import PromptCatalog, PromptName
 METHOD_TEXT = {
     "annuity": "trả đều gốc + lãi hằng tháng (niên kim)",
     "reducing_balance": "gốc trả đều, lãi tính trên dư nợ giảm dần",
+}
+ASSUMPTION_LABELS = {
+    "floating_rate": "lãi sau ưu đãi giả định",
 }
 
 
@@ -113,7 +117,7 @@ class CompareBanksUseCase:
             ranked_text=ranked_text,
             excluded_text=excluded_text,
             assumptions_text=self._assumptions_text(result),
-            updated_at=result.updated_at,
+            updated_at=format_date(result.updated_at),
             sample_note=(" Dữ liệu hiện là dữ liệu mẫu." if result.is_sample else ""),
         )
 
@@ -122,7 +126,8 @@ class CompareBanksUseCase:
         if not result.assumptions:
             return "Các gói được xếp hạng không cần dùng lãi thả nổi giả định. "
         return "Giả định dùng trong kết quả: " + ", ".join(
-            f"{name} = {format_rate(value)}%/năm" for name, value in result.assumptions.items()
+            f"{ASSUMPTION_LABELS.get(name, name)} {format_rate(value)}%/năm"
+            for name, value in result.assumptions.items()
         ) + ". "
 
     @staticmethod
@@ -152,3 +157,10 @@ def format_rate(value: Decimal | int | float | None) -> str:
     if value is None:
         return "chưa rõ"
     return format(Decimal(str(value)).normalize(), "f").replace(".", ",")
+
+
+def format_date(value: str) -> str:
+    try:
+        return date.fromisoformat(value).strftime("%d/%m/%Y")
+    except ValueError:
+        return value

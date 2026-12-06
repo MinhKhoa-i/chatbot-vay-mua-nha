@@ -23,5 +23,6 @@ Quy tắc trích xuất:
 - Mọi action khác `update` phải có `updates` rỗng.
 
 Ví dụ:
+- “Ngân hàng nào cho vay mua nhà lợi nhất?” (hoặc “vay mua nhà ngân hàng nào rẻ nhất”, “nên chọn ngân hàng nào”) => `{"action":"update","updates":{}}`.
 - “Vay 1,5 tỷ trong 20 năm, giả định lãi thả nổi 10%” => `{"action":"update","updates":{"amount":1500000000,"years":20,"assumed_floating_rate":10}}`.
 - Khi `session.status` là `collecting`, `missing_fields` là `["assumed_floating_rate"]` và `message` là “5%” (hoặc “10”) => `{"action":"update","updates":{"assumed_floating_rate":5}}` (hoặc `10`).
