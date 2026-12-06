@@ -25,12 +25,26 @@ class OpenAIEstimateExtractor:
         self._prompts = prompts
         self._timeout = timeout_seconds
 
-    async def extract(self, text: str, session: EstimateSession) -> EstimateExtraction:
+    async def extract(
+        self,
+        text: str,
+        session: EstimateSession,
+        *,
+        history: tuple[tuple[str, str], ...] = (),
+    ) -> EstimateExtraction:
         if not self._base_url or not self._api_key or not self._model:
             raise EstimateExtractionError("ESTIMATE_EXTRACTION_NOT_CONFIGURED", retryable=False)
         instruction = self._prompts.get(PromptName.ESTIMATE_EXTRACTION)
         started_at = perf_counter()
         response = None
+        user_payload: dict = {"session": asdict(session), "message": text}
+        recent_history = [
+            {"role": role, "content": content[:1_000]}
+            for role, content in history[-6:]
+            if role in {"user", "assistant"}
+        ]
+        if recent_history:
+            user_payload["history"] = recent_history
         try:
             async with AsyncOpenAI(
                 base_url=self._base_url, api_key=self._api_key,
@@ -40,9 +54,9 @@ class OpenAIEstimateExtractor:
                     model=self._model, stream=False, response_format={"type": "json_object"},
                     messages=[
                         {"role": "system", "content": instruction},
-                        {"role": "user", "content": json.dumps({
-                            "session": asdict(session), "message": text,
-                        }, default=str, ensure_ascii=False)},
+                        {"role": "user", "content": json.dumps(
+                            user_payload, default=str, ensure_ascii=False,
+                        )},
                     ],
                     max_tokens=ESTIMATE_MAX_TOKENS,
                 )

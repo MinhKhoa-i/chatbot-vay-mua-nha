@@ -94,7 +94,9 @@ class StreamChatUseCase:
             bank_compare_turn = None
             if snapshot.estimate_session.active and self._estimate is not None:
                 stage = "estimate"
-                estimate_turn = await self._estimate.execute(request.text, snapshot.estimate_session)
+                estimate_turn = await self._estimate.execute(
+                    request.text, snapshot.estimate_session, history=snapshot.history,
+                )
             elif snapshot.bank_compare_session.active and self._bank_compare is not None:
                 stage = "bank_compare"
                 bank_compare_turn = await self._bank_compare.execute(
@@ -125,7 +127,9 @@ class StreamChatUseCase:
                     session = snapshot.estimate_session if snapshot.estimate_session.active else (
                         snapshot.conversation_memory.to_estimate_session()
                     )
-                    estimate_turn = await self._estimate.execute(request.text, session)
+                    estimate_turn = await self._estimate.execute(
+                        request.text, session, history=snapshot.history,
+                    )
                 if not estimate_turn.handled:
                     # An unrelated message must never authorize a calculator call.
                     intent = ChatIntent.RETRIEVAL

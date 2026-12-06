@@ -11,5 +11,9 @@ class EstimateExtractionError(ChatError):
 
 class EstimateExtractor(Protocol):
     async def extract(
-        self, text: str, session: EstimateSession,
+        self,
+        text: str,
+        session: EstimateSession,
+        *,
+        history: tuple[tuple[str, str], ...] = (),
     ) -> EstimateExtraction: ...
