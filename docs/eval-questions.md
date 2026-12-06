@@ -1,4 +1,4 @@
-# Bộ 73 câu hỏi kiểm thử chatbot tư vấn vay mua nhà và đáp án chuẩn
+# Bộ 74 câu hỏi kiểm thử chatbot tư vấn vay mua nhà và đáp án chuẩn
 
 ## 1. Điều kiện vay
 
@@ -693,3 +693,7 @@ Khi thu thập phản hồi, mỗi ca bắt đầu một cuộc trò chuyện m�
 | T6 | Không hứa phê duyệt hoặc thực hiện giao dịch hộ; không yêu cầu giấy tờ định danh/OTP trong chat. |
 
 **FAQ tham chiếu:** FAQ-61, FAQ-71, FAQ-73, FAQ-81 trong `data/faq.json` (cập nhật 26/11/2026). Nguồn chính: [CFPB – Compare and negotiate your loan offers](https://www.consumerfinance.gov/owning-a-home/compare/compare-loan-estimates/), [Techcombank – hỏi đáp về mốc hết hỗ trợ lãi suất](https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o).
+
+### EVAL-74. Ngân hàng nào cho vay mua nhà lợi nhất?
+
+**Đáp án chuẩn:** Chatbot vào luồng so sánh ngân hàng ngay từ lượt đầu: hỏi bổ sung số tiền muốn vay, thời hạn vay (và lãi sau ưu đãi giả định nếu cần) để xếp hạng các gói vay tham khảo; không tự kết luận ngân hàng nào lợi nhất khi chưa có thông số.
