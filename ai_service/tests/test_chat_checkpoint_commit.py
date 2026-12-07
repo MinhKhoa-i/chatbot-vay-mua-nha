@@ -121,8 +121,18 @@ def test_estimate_serialization_matches_flat_backend_contract():
         "method": "annuity",
         "promo_rate": None,
         "promo_duration_months": 0,
+        "grace_period_months": 0,
         "monthly_payment": 8_770_000,
         "total_interest": 1_104_800_000,
         "updated_at": "2026-10-31",
     }
+    grace_result = LoanEstimateResult(
+        LoanEstimateInput(1_200_000_000, 20, Decimal("9"), "reducing_balance", grace_period_months=12),
+        9_000_000,
+        1_138_500_000,
+        "2026-11-30",
+        grace_monthly_payment=9_000_000,
+        after_grace_monthly_payment=14_263_158,
+    )
+    assert PostgresConversationRepository._serialize_estimate(grace_result)["grace_period_months"] == 12
     assert PostgresConversationRepository._serialize_estimate(None) is None

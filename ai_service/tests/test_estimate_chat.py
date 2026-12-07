@@ -507,3 +507,104 @@ def test_done_event_estimate_carries_method_and_promo():
     )
     assert body["method"] == "annuity" and body["promo_rate"] == 6.8 and body["promo_duration_months"] == 12
     assert body["rate"] == 10.3
+
+
+async def test_eval47_grace_period_confirms_and_renders_both_payments():
+    class GraceCalculator(Calculator):
+        async def estimate(self, request):
+            self.calls.append(request)
+            return LoanEstimateResult(
+                request, 9_000_000, 1_138_500_000, "2026-11-30",
+                grace_monthly_payment=9_000_000, after_grace_monthly_payment=14_263_158,
+            )
+
+    calculator = GraceCalculator()
+    case = EstimateLoanUseCase(Extractor(
+        EstimateExtraction("update", {
+            "amount": 1_200_000_000, "years": 20, "rate": Decimal("9"),
+            "method": "reducing_balance", "promo_duration_months": 0, "grace_period_months": 12,
+        }),
+        EstimateExtraction("confirm", {}),
+    ), calculator, get_prompt_catalog())
+
+    confirm_turn = await case.execute(
+        "Vay 1,2 tỷ trong 20 năm, lãi 9%/năm, ân hạn gốc 12 tháng, sau ân hạn trả gốc đều",
+        EstimateSession(),
+    )
+    assert confirm_turn.session.status == "awaiting_confirmation"
+    assert "ân hạn nợ gốc 12 tháng đầu" in confirm_turn.answer
+
+    result_turn = await case.execute("Xác nhận tính", confirm_turn.session)
+    assert calculator.calls[0].grace_period_months == 12
+    assert "9.000.000 VND" in result_turn.answer
+    assert "14.263.158 VND" in result_turn.answer
+    assert "tháng thứ 13" in result_turn.answer
+
+
+async def test_grace_period_not_shorter_than_term_asks_again():
+    case = EstimateLoanUseCase(Extractor(
+        EstimateExtraction("update", {"grace_period_months": 24}),
+    ), Calculator(), get_prompt_catalog())
+    session = EstimateSession(1_000_000_000, 2, Decimal("9"), "collecting", "reducing_balance", None, 0)
+    turn = await case.execute("ân hạn 24 tháng", session)
+    assert "24 tháng" in turn.answer and "2 năm" in turn.answer
+    assert turn.session.grace_period_months == 0
+
+
+async def test_eval48_property_value_renders_ltv_and_persists_across_amount_change():
+    class LtvCalculator(Calculator):
+        async def estimate(self, request):
+            self.calls.append(request)
+            ltv = Decimal(request.amount * 100) / Decimal(request.property_value)
+            monthly = 17_500_000 if request.amount == 1_500_000_000 else 14_000_000
+            return LoanEstimateResult(
+                request, monthly, 1_355_625_000, "2026-11-30", ltv_percent=ltv,
+            )
+
+    repository = EstimateRepository()
+    calculator = LtvCalculator()
+    case = StreamChatUseCase(
+        FakeCompletion(), repository, prompts=get_prompt_catalog(),
+        classifier=StubIntentClassifier(ChatIntent.ESTIMATE),
+        retrieval=FakeRetrieval(error=AssertionError("must not retrieve")),
+        estimate=EstimateLoanUseCase(Extractor(
+            EstimateExtraction("update", {
+                "property_value": 3_000_000_000, "amount": 1_500_000_000, "years": 20,
+                "rate": Decimal("9"), "method": "reducing_balance", "promo_duration_months": 0,
+            }),
+            EstimateExtraction("confirm", {}),
+            EstimateExtraction("update", {"amount": 1_200_000_000}),
+            EstimateExtraction("confirm", {}),
+        ), calculator, get_prompt_catalog()),
+    )
+
+    t1 = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Nhà 3 tỷ, vay 1,5 tỷ...", None))]
+    assert "3.000.000.000 VND" in t1[0].data["text"]
+    t2 = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Xác nhận tính", None))]
+    assert "Tỷ lệ vay/giá trị nhà (LTV) sơ bộ: 50%" in t2[0].data["text"]
+    assert "theo giá nhà bạn cung cấp, không phải giá trị thẩm định" in t2[0].data["text"]
+    assert "17.500.000 VND" in t2[0].data["text"]
+
+    t3 = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Đổi vay 1,2 tỷ", None))]
+    assert "3.000.000.000 VND" in t3[0].data["text"] and "1.200.000.000 VND" in t3[0].data["text"]
+    t4 = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Xác nhận tính", None))]
+    assert "Tỷ lệ vay/giá trị nhà (LTV) sơ bộ: 40%" in t4[0].data["text"]
+    assert "14.000.000 VND" in t4[0].data["text"]
+    assert calculator.calls[-1].property_value == 3_000_000_000
+
+
+def test_v2_estimate_profile_decodes_with_default_grace_and_property_value():
+    v2 = {
+        "amount": 1_000_000_000, "years": 20, "rate": "9", "status": "awaiting_confirmation",
+        "method": "reducing_balance", "promo_rate": None, "promo_duration_months": 0,
+    }
+    session = decode_estimate_session({"estimate_session": v2})
+    assert session.grace_period_months == 0 and session.property_value is None
+
+
+def test_extractor_drops_null_grace_and_property_value_when_unset():
+    result = OpenAIEstimateExtractor._parse(
+        '{"action":"update","updates":{"amount":1500000000,"grace_period_months":null,"property_value":null}}',
+        session=EstimateSession(),
+    )
+    assert result == EstimateExtraction("update", {"amount": 1_500_000_000})

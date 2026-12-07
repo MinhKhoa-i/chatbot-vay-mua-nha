@@ -75,14 +75,29 @@ class EstimateLoanUseCase:
                 promo_duration_months=updated.promo_duration_months, years=updated.years,
             )
             return EstimateTurn(answer, replace(updated, promo_duration_months=None))
+        if updated.grace_exceeds_term:
+            answer = (
+                f"Thời gian ân hạn nợ gốc {updated.grace_period_months} tháng phải nhỏ hơn "
+                f"thời hạn vay {updated.years} năm ({updated.years * 12} tháng). "
+                "Bạn cho mình biết lại số tháng ân hạn nhé."
+            )
+            return EstimateTurn(answer, replace(updated, grace_period_months=0))
         if updated.missing_fields:
             return EstimateTurn(self._prompts.get(PromptName.ESTIMATE_QUESTIONS).format(
                 fields=", ".join(self._field_label(name, updated) for name in updated.missing_fields),
             ), updated)
         updated = replace(updated, status="awaiting_confirmation")
+        property_line = (
+            f"- Giá trị nhà: {format_vnd(updated.property_value)} VND.\n" if updated.property_value else ""
+        )
+        grace_text = (
+            f", ân hạn nợ gốc {updated.grace_period_months} tháng đầu (chỉ trả lãi)"
+            if updated.grace_period_months else ""
+        )
         return EstimateTurn(self._prompts.get(PromptName.ESTIMATE_CONFIRMATION).format(
-            amount=format_vnd(updated.amount), years=updated.years,
+            property_line=property_line, amount=format_vnd(updated.amount), years=updated.years,
             rate_text=describe_rate(updated), method_text=METHOD_TEXT[updated.method],
+            grace_text=grace_text,
         ), updated)
 
     @staticmethod
@@ -110,9 +125,31 @@ class EstimateLoanUseCase:
             payment_label = "Khoản trả hàng tháng"
         payment_note = (" Hết thời gian ưu đãi, khoản trả hàng tháng sẽ thay đổi theo lãi sau ưu đãi."
                         if request.promo_duration_months else "")
+        property_line = (
+            f"- Giá trị nhà: {format_vnd(request.property_value)} VND.\n" if request.property_value else ""
+        )
+        grace_text = (
+            f", ân hạn nợ gốc {request.grace_period_months} tháng đầu (chỉ trả lãi)"
+            if request.grace_period_months else ""
+        )
+        ltv_line = (
+            f"- Tỷ lệ vay/giá trị nhà (LTV) sơ bộ: {format_rate(result.ltv_percent)}% "
+            "(theo giá nhà bạn cung cấp, không phải giá trị thẩm định).\n"
+            if result.ltv_percent is not None else ""
+        )
+        if request.grace_period_months and result.grace_monthly_payment is not None \
+                and result.after_grace_monthly_payment is not None:
+            payment_lines = (
+                f"- Khoản trả hằng tháng trong {request.grace_period_months} tháng ân hạn (chỉ trả lãi): "
+                f"khoảng {format_vnd(result.grace_monthly_payment)} VND.\n"
+                f"- Khoản trả tháng đầu sau ân hạn (tháng thứ {request.grace_period_months + 1}): "
+                f"khoảng {format_vnd(result.after_grace_monthly_payment)} VND."
+            )
+        else:
+            payment_lines = f"- {payment_label}: khoảng {format_vnd(result.monthly_payment)} VND."
         return self._prompts.get(PromptName.ESTIMATE_RESULT).format(
-            amount=format_vnd(request.amount), years=request.years,
+            property_line=property_line, amount=format_vnd(request.amount), years=request.years,
             rate_text=describe_rate(request), method_text=METHOD_TEXT[request.method],
-            payment_label=payment_label, monthly_payment=format_vnd(result.monthly_payment),
+            grace_text=grace_text, ltv_line=ltv_line, payment_lines=payment_lines,
             total_interest=format_vnd(result.total_interest), payment_note=payment_note,
         )

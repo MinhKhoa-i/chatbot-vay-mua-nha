@@ -79,6 +79,8 @@ class OpenAIEstimateExtractor:
                     "method": session.method,
                     "promo_rate": session.promo_rate,
                     "promo_duration_months": session.promo_duration_months,
+                    "grace_period_months": session.grace_period_months or None,
+                    "property_value": session.property_value,
                 }
                 for name, value in tuple(updates.items()):
                     if value is None:

@@ -253,6 +253,8 @@ class StreamChatUseCase:
                 promo_rate=estimate_state.promo_rate,
                 promo_duration_months=estimate_state.promo_duration_months,
                 repayment_method=estimate_state.method,
+                property_value=estimate_state.property_value,
+                grace_period_months=estimate_state.grace_period_months,
                 source_seq=source_seq,
             )
         if bank_compare_state is not None and bank_compare_state.status != "idle":
