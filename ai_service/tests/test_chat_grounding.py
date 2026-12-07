@@ -319,3 +319,101 @@ def test_blank_prompt_context_is_not_usable_evidence(grounded_context):
     completion = FakeCompletion()
     execute(completion, FakeRetrieval(GroundedContext(grounded_context.evidence, " ", ())), "Hồ sơ vay?")
     assert completion.calls == 0
+
+
+def test_eval35_retrieval_rejects_ungrounded_calculation_like_150_months(grounded_context, caplog):
+    draft = (
+        "Không thể khẳng định. Con số 12 triệu/tháng chỉ là phép chia tiền gốc 1,8 tỷ cho 150 tháng. [1]"
+    )
+    completed = False
+
+    class FragmentedCompletion(ChatCompletionPort):
+        async def stream_reply(self, text, **kwargs):
+            nonlocal completed
+            yield draft[:35]
+            yield draft[35:]
+            completed = True
+
+    repository = FakeRepository()
+    request = ChatRequest(
+        uuid4(), uuid4(), "Vay 1,8 tỷ trong 25 năm thì chắc chắn mỗi tháng trả đúng 12 triệu?", None,
+    )
+
+    async def run():
+        out = []
+        async for event in StreamChatUseCase(
+            FragmentedCompletion(), repository, prompts=get_prompt_catalog(),
+            retrieval=FakeRetrieval(grounded_context), classifier=StubIntentClassifier(ChatIntent.RETRIEVAL),
+        ).execute(request):
+            assert completed, "Do not emit unvalidated retrieval fragments"
+            out.append(event)
+        return out
+
+    events = asyncio.run(run())
+    assert [event.event for event in events] == ["delta", "done"]
+    assert "150 tháng" not in repository.committed_answer
+    assert "150" not in repository.committed_answer
+    assert not any(char.isdigit() for char in repository.committed_answer)
+    assert "Nguồn tham khảo:" not in repository.committed_answer
+    assert "RETRIEVAL_NUMBER_MISMATCH" in caplog.text
+    assert "150 tháng" not in caplog.text
+
+
+def test_retrieval_allows_numbers_from_question_user_history_sources_lists_and_ranges():
+    item = KnowledgeEvidence(
+        chunk_id=uuid4(), document_id=uuid4(), title="Quy định Thông tư 39/2016/TT-NHNN",
+        source_url="https://bank.example/tt39",
+        body="Độ tuổi 15-18 tuổi theo Điều 7, cập nhật 2026-11-16, lãi suất 8%.", score=0.9,
+    )
+    context = GroundedContext(
+        (item,),
+        "[1] Quy định Thông tư 39/2016/TT-NHNN\nĐộ tuổi 15-18 tuổi theo Điều 7, cập nhật 2026-11-16, lãi suất 8%.",
+        ("[1] Quy định Thông tư 39/2016/TT-NHNN — https://bank.example/tt39",),
+    )
+    answer = (
+        "1. Với nhà 3 tỷ và khoản vay 1,8 tỷ trong 25 năm, bạn cần xem Điều 7 Thông tư 39/2016/TT-NHNN. [1]\n"
+        "2. Tài liệu ngày 16/11/2026 nêu nhóm từ 15 đến 18 tuổi và mức 8%."
+    )
+    repository = FakeRepository(history=(("user", "Nhà giá 3 tỷ"), ("assistant", "Đã ghi nhận.")))
+    _, repository = execute(
+        FakeCompletion(answer), FakeRetrieval(context),
+        "Vay 1,8 tỷ trong 25 năm có được không?", repository,
+    )
+    assert repository.committed_answer.startswith(answer)
+    assert "Nguồn tham khảo:" in repository.committed_answer
+
+
+def test_retrieval_does_not_trust_numbers_from_prior_assistant_turns(grounded_context):
+    repository = FakeRepository(history=(
+        ("user", "Lãi suất thế nào?"),
+        ("assistant", "Khoảng 150 tháng và 6 triệu mỗi tháng."),
+    ))
+    _, repository = execute(
+        FakeCompletion("Mỗi tháng trả khoảng 6 triệu trong 150 tháng. [1]"),
+        FakeRetrieval(grounded_context),
+        "Nhắc lại giúp mình.",
+        repository,
+    )
+    assert "150" not in repository.committed_answer
+    assert "6 triệu" not in repository.committed_answer
+
+
+@pytest.mark.parametrize("answer, expected", [
+    ("Bước 2: nộp hồ sơ.", True),
+    ("Giai đoạn 3: thẩm định tài sản bảo đảm.", True),
+    ("Lượt 1: chuẩn bị giấy tờ.", True),
+    ("Khoảng 2 tuần là có kết quả.", True),
+    ("Trong năm đầu tiên (12 tháng), phí áp dụng theo hợp đồng.", True),
+    ("Ưu đãi năm đầu (12 tháng) theo chính sách.", True),
+    ("Thời hạn vay tối đa 35 năm, phí 1-3% trong 5 năm đầu.", True),
+    ("Thời hạn tối đa 35 năm, tức 420 tháng.", False),
+    ("Phép chia tiền gốc cho 150 tháng.", False),
+    ("Mỗi tháng trả khoảng 8.876.712 đồng.", False),
+    ("Phí trả trước là 2.000.000 đ.", False),
+    ("Lãi suất cố định 6%/năm.", False),
+])
+def test_retrieval_number_guard_skips_ordinals_and_blocks_computed_terms(answer, expected):
+    from app.application.use_cases.bank_compare_numbers import retrieval_numbers_match
+
+    sources = ("Thời hạn vay tối đa 35 năm. Phí trả nợ trước hạn 1-3% trong 5 năm đầu.",)
+    assert retrieval_numbers_match(answer, sources=sources) is expected
