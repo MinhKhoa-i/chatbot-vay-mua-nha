@@ -46,10 +46,16 @@ class EstimateLoanUseCase:
         self._calculator = calculator
         self._prompts = prompts
 
-    async def execute(self, text: str, session: EstimateSession) -> EstimateTurn:
+    async def execute(
+        self,
+        text: str,
+        session: EstimateSession,
+        *,
+        history: tuple[tuple[str, str], ...] = (),
+    ) -> EstimateTurn:
         try:
             async with asyncio.timeout(10):
-                extraction = await self._extractor.extract(text, session)
+                extraction = await self._extractor.extract(text, session, history=history)
         except TimeoutError as exc:
             raise EstimateExtractionError("ESTIMATE_EXTRACTION_TIMEOUT") from exc
         if extraction.action == "unrelated":

@@ -217,7 +217,7 @@ def test_no_evidence_reply_does_not_receive_model_disclaimer_or_footer():
 
 def test_deterministic_estimate_reply_does_not_receive_retrieval_disclaimer_or_footer(grounded_context):
     class EstimateStub:
-        async def execute(self, text, session):
+        async def execute(self, text, session, *, history=()):
             from types import SimpleNamespace
             return SimpleNamespace(handled=True, answer="Ước tính trả góp: 10 triệu đồng.", session=session, result=None)
 

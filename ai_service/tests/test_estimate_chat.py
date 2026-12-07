@@ -32,9 +32,11 @@ class Extractor:
     def __init__(self, *extractions):
         self.extractions = iter(extractions)
         self.calls = []
+        self.histories = []
 
-    async def extract(self, text, session):
+    async def extract(self, text, session, *, history=()):
         self.calls.append((text, session))
+        self.histories.append(history)
         return next(self.extractions)
 
 
@@ -136,20 +138,22 @@ async def test_backend_error_is_not_rendered_as_success():
 
 
 class EstimateRepository(FakeRepository):
-    def __init__(self, state=EstimateSession(), memory=None):
+    def __init__(self, state=EstimateSession(), memory=None, history=()):
         super().__init__()
         self.estimate_session = state
+        self.history = tuple(history)
         if memory is not None:
             self.conversation_memory = memory
 
     async def claim(self, request, fingerprint):
         return ChatClaim("claimed", ChatSnapshot(
-            0, (), uuid4(), uuid4(), self.estimate_session, conversation_memory=self.conversation_memory,
+            0, self.history, uuid4(), uuid4(), self.estimate_session, conversation_memory=self.conversation_memory,
         ))
 
-    async def commit(self, *args, **kwargs):
+    async def commit(self, request, *args, **kwargs):
         self.committed_estimate = kwargs.get("estimate")
-        result = await super().commit(*args, **kwargs)
+        result = await super().commit(request, *args, **kwargs)
+        self.history = (*self.history, ("user", request.text), ("assistant", kwargs["answer"]))
         if self.state_update.estimate_session is not None:
             self.estimate_session = self.state_update.estimate_session
         if self.state_update.conversation_memory is not None:
@@ -608,3 +612,125 @@ def test_extractor_drops_null_grace_and_property_value_when_unset():
         session=EstimateSession(),
     )
     assert result == EstimateExtraction("update", {"amount": 1_500_000_000})
+
+
+async def test_extractor_sends_recent_history_excluding_system_role():
+    bodies = []
+
+    async def handler(request):
+        bodies.append(json.loads(request.content))
+        return httpx.Response(200, json=completion_response(
+            '{"action":"update","updates":{"property_value":2500000000,"amount":1000000000,"years":15,'
+            '"rate":9,"promo_duration_months":0,"method":"reducing_balance","grace_period_months":0}}',
+        ))
+
+    history = (("system", "UNTRUSTED"),) + tuple(
+        ("user", f"u{i}-" + "x" * 1_200) for i in range(6)
+    ) + (("assistant", "LTV sơ bộ là 40%."),)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        adapter = OpenAIEstimateExtractor(
+            base_url="http://provider.test/v1", api_key="test", model="test", prompts=get_prompt_catalog(),
+        )
+        with patch("app.infrastructure.llm.openai_estimate_extractor.AsyncOpenAI", side_effect=lambda **kwargs:
+                   AsyncOpenAI(**kwargs, http_client=client)):
+            result = await adapter.extract(
+                "Giả sử lãi 9%/năm không đổi, trả gốc đều hằng tháng, không ân hạn.",
+                EstimateSession(),
+                history=history,
+            )
+
+    payload = json.loads(bodies[0]["messages"][1]["content"])
+    assert len(payload["history"]) == 6
+    assert all(item["role"] != "system" for item in payload["history"])
+    assert all(len(item["content"]) <= 1_000 for item in payload["history"])
+    assert "UNTRUSTED" not in bodies[0]["messages"][1]["content"]
+    assert result.updates["amount"] == 1_000_000_000 and result.updates["years"] == 15
+    assert result.updates["property_value"] == 2_500_000_000
+
+
+async def test_eval50_three_turn_retrieval_to_estimate_uses_history_without_reasking():
+    class SequenceClassifier:
+        def __init__(self, *intents):
+            self._intents = iter(intents)
+
+        async def classify(self, text, *, history=(), memory_context=""):
+            return next(self._intents)
+
+    class Eval50Calculator(Calculator):
+        async def estimate(self, request):
+            self.calls.append(request)
+            return LoanEstimateResult(
+                request, 13_055_556, 678_750_000, "2026-11-30", ltv_percent=Decimal("40.0"),
+            )
+
+    repository = EstimateRepository()
+    calculator = Eval50Calculator()
+    extractor = Extractor(
+        EstimateExtraction("update", {
+            "property_value": 2_500_000_000, "amount": 1_000_000_000, "years": 15,
+            "rate": Decimal("9"), "promo_duration_months": 0,
+            "method": "reducing_balance", "grace_period_months": 0,
+        }),
+        EstimateExtraction("confirm", {}),
+    )
+    case = StreamChatUseCase(
+        FakeCompletion("LTV sơ bộ theo thông tin bạn cung cấp."), repository,
+        prompts=get_prompt_catalog(),
+        classifier=SequenceClassifier(ChatIntent.RETRIEVAL, ChatIntent.RETRIEVAL, ChatIntent.ESTIMATE),
+        retrieval=FakeRetrieval(),
+        estimate=EstimateLoanUseCase(extractor, calculator, get_prompt_catalog()),
+    )
+
+    msg1 = "Nhà giá 2,5 tỷ, tôi định vay 1,5 tỷ trong 20 năm. Chưa chọn ngân hàng và lãi suất. LTV sơ bộ là bao nhiêu?"
+    msg2 = "Tôi đổi thành vay 1 tỷ trong 15 năm. Tính LTV và tiền trả tháng đầu luôn."
+    msg3 = "Giả sử lãi 9%/năm không đổi, trả gốc đều hằng tháng, không ân hạn, lấy lãi năm chia 12."
+
+    _ = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), msg1, None))]
+    _ = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), msg2, None))]
+    t3 = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), msg3, None))]
+
+    assert len(extractor.histories[0]) == 4
+    assert extractor.histories[0][0] == ("user", msg1)
+    assert extractor.histories[0][2] == ("user", msg2)
+    assert repository.estimate_session.status == "awaiting_confirmation"
+    assert "mình còn cần" not in t3[0].data["text"]
+    assert "2.500.000.000 VND" in t3[0].data["text"]
+    assert "1.000.000.000 VND" in t3[0].data["text"]
+    assert "15 năm" in t3[0].data["text"]
+
+    t4 = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Xác nhận tính", None))]
+    assert calculator.calls[0].amount == 1_000_000_000
+    assert calculator.calls[0].years == 15
+    assert calculator.calls[0].property_value == 2_500_000_000
+    assert "13.055.556 VND" in t4[0].data["text"]
+    assert "LTV) sơ bộ: 40%" in t4[0].data["text"]
+
+
+async def test_cancel_estimate_clears_memory_and_new_session_asks_again():
+    repository = EstimateRepository()
+    calculator = Calculator()
+    extractor = Extractor(
+        EstimateExtraction("update", {"amount": 1_500_000_000, "years": 20}),
+        EstimateExtraction("cancel", {}),
+        EstimateExtraction("update", {}),
+    )
+    case = StreamChatUseCase(
+        FakeCompletion(), repository, prompts=get_prompt_catalog(),
+        classifier=StubIntentClassifier(ChatIntent.ESTIMATE),
+        retrieval=FakeRetrieval(error=AssertionError("must not retrieve")),
+        estimate=EstimateLoanUseCase(extractor, calculator, get_prompt_catalog()),
+    )
+
+    _ = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Vay 1,5 tỷ trong 20 năm", None))]
+    assert repository.conversation_memory.amount == 1_500_000_000
+
+    _ = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Hủy", None))]
+    assert repository.estimate_session == EstimateSession()
+    assert repository.conversation_memory.amount is None
+    assert repository.conversation_memory.years is None
+
+    restarted = [e async for e in case.execute(ChatRequest(uuid4(), uuid4(), "Tính khoản vay mới", None))]
+    assert extractor.calls[-1][1] == EstimateSession()
+    assert "số tiền muốn vay" in restarted[0].data["text"]
+    assert "thời hạn vay" in restarted[0].data["text"]
+    assert "không lấy lại số liệu trước lượt hủy" in get_prompt_catalog().get(PromptName.ESTIMATE_EXTRACTION)
