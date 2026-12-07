@@ -3,7 +3,7 @@ import Markdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { ApiError, estimateLoan } from "../lib/api.js";
-import { DEFAULT_RATE, fmtDate, paymentHeading, peakPayment, vnd } from "../lib/loan.js";
+import { DEFAULT_RATE, afterGracePayment, fmtDate, paymentHeading, peakPayment, vnd } from "../lib/loan.js";
 import { Icon, Orb } from "./icons.jsx";
 
 const hasNumbers = (e) => e.monthly_payment != null && e.total_interest != null;
@@ -24,6 +24,7 @@ function useServerEstimate(estimate) {
       method: estimate.method ?? "annuity",
       promo_rate: estimate.promo_rate ?? null,
       promo_duration_months: estimate.promo_duration_months ?? 0,
+      grace_period_months: estimate.grace_period_months ?? 0,
     })
       .then((est) => alive && setState({ est }))
       .catch((err) => alive && setState({
@@ -50,7 +51,11 @@ function EstimateCard({ estimate, onCompare, onAdjust }) {
   }
   const rate = (r) => String(r).replace(".", ",") + "%/năm";
   const promo = est.promo_rate != null && est.promo_duration_months > 0;
-  const peak = peakPayment(est);
+  const afterGrace = afterGracePayment(est);
+  // Có ân hạn mà không có ưu đãi thì tháng đầu sau ân hạn là mức trả cao nhất (trả đều chỉ lệch vài đồng
+  // ở tháng cuối do làm tròn), nên không ghi thêm dòng "Cao nhất"
+  const highest = peakPayment(est);
+  const peak = highest && (!afterGrace || (promo && highest.month !== afterGrace.month)) ? highest : null;
   const stats = [
     ["Số tiền vay", vnd(est.amount)],
     ["Thời hạn", `${est.years} năm`],
@@ -64,6 +69,11 @@ function EstimateCard({ estimate, onCompare, onAdjust }) {
           <span className="text-[34px] font-light leading-none sm:text-[44px]">{vnd(est.monthly_payment)}</span>
           <span className="text-base text-muted">/ tháng</span>
         </p>
+        {afterGrace && (
+          <p className="text-[13px] text-muted">
+            Từ tháng {afterGrace.month} (hết ân hạn): <span className="whitespace-nowrap font-medium text-ink">{vnd(afterGrace.payment)}</span>
+          </p>
+        )}
         {peak && (
           <p className="text-[13px] text-muted">
             Cao nhất: tháng {peak.month}, <span className="whitespace-nowrap font-medium text-ink">{vnd(peak.payment)}</span>
@@ -82,7 +92,8 @@ function EstimateCard({ estimate, onCompare, onAdjust }) {
         {promo
           ? `Giả định lãi ưu đãi ${rate(est.promo_rate)} trong ${est.promo_duration_months} tháng đầu, sau đó ${rate(est.rate)}`
           : `Giả định lãi suất ${rate(est.rate)} cố định`},{" "}
-        {est.method === "reducing_balance" ? "trả gốc đều, lãi giảm dần" : "trả đều gốc và lãi hằng tháng"}.
+        {est.method === "reducing_balance" ? "trả gốc đều, lãi giảm dần" : "trả đều gốc và lãi hằng tháng"}
+        {est.grace_period_months > 0 && `, ân hạn nợ gốc ${est.grace_period_months} tháng đầu (chỉ trả lãi)`}.
         Đây là ví dụ minh họa, chưa phải lãi suất của một ngân hàng cụ thể.
         {est.updated_at && ` Dữ liệu cập nhật ${fmtDate(est.updated_at)}.`}
       </p>

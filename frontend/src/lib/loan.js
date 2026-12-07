@@ -111,10 +111,25 @@ export function peakPayment(est) {
   return { month: est.max_payment_month, payment: est.max_monthly_payment };
 }
 
+// Issue #87: tháng đầu sau ân hạn nợ gốc, đọc after_grace_monthly_payment do backend trả, không tự tính.
+// Không có ân hạn hoặc thiếu số thì trả null.
+export function afterGracePayment(est) {
+  if (!(est.grace_period_months > 0) || est.after_grace_monthly_payment == null) return null;
+  return { month: est.grace_period_months + 1, payment: est.after_grace_monthly_payment };
+}
+
 // Tiêu đề của số tiền trả trên thẻ kết quả. Thiếu max_payment_month (ví dụ thẻ chat dùng số ai_service
 // gửi kèm) thì chỉ ghi "(cao nhất)" khi không có ưu đãi, vì khi đó gốc đều chắc chắn cao nhất ở tháng đầu.
+// Có ân hạn nợ gốc (issue #87): số đầu tiên là tiền lãi trong thời gian ân hạn, không phải tháng cao nhất.
 export function paymentHeading(est) {
   const promo = est.promo_rate != null && est.promo_duration_months > 0;
+  const grace = est.grace_period_months > 0 ? est.grace_period_months : 0;
+  if (grace) {
+    // Ưu đãi hết trước khi hết ân hạn thì tiền lãi đổi giữa chừng, chỉ ghi được "tháng đầu"
+    return promo && est.promo_duration_months < grace
+      ? "Ước tính trả tháng đầu, đang ân hạn nợ gốc (chỉ trả lãi)"
+      : `Ước tính trả trong ${grace} tháng ân hạn nợ gốc (chỉ trả lãi)`;
+  }
   if (est.method === "reducing_balance") {
     const firstIsMax = est.max_payment_month != null ? est.max_payment_month === 1 : !promo;
     return firstIsMax ? "Ước tính trả tháng đầu (cao nhất)" : "Ước tính trả tháng đầu";
