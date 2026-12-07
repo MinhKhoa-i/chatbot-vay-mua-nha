@@ -542,6 +542,32 @@ def test_chat_estimate_updated_at_khong_phai_chuoi_thi_dung_ngay_backend(ai, bad
     assert body["updated_at"] == main_module.DATA_UPDATED
 
 
+def test_chat_estimate_co_an_han_goc_thi_giu_an_han(ai):
+    # Issue #87: ai_service gửi kèm grace_period_months thì thẻ ước tính giữ ân hạn
+    raw = {"amount": 1_200_000_000, "years": 20, "rate": 9, "method": "reducing_balance",
+           "grace_period_months": 12}
+    ai.responses = [sse(done("Ân hạn 12 tháng...", raw))]
+    est = ask_chat().json()["estimate"]
+    rows = schedule(1_200_000_000, 240, 9, "reducing_balance", grace_period_months=12)
+    assert est["grace_period_months"] == 12
+    assert est["grace_monthly_payment"] == 9_000_000            # 12 tháng đầu chỉ trả lãi
+    assert est["after_grace_monthly_payment"] == rows[12]["payment"]
+    assert est["monthly_payment"] == rows[0]["payment"]
+    assert est["total_interest"] == sum(r["interest"] for r in rows)
+
+
+def test_chat_estimate_an_han_bang_0_thi_the_nhu_cu(ai):
+    ai.responses = [sse(done("Khoản vay 1 tỷ...", {**ESTIMATE, "grace_period_months": 0}))]
+    assert ask_chat().json()["estimate"] == ESTIMATE
+
+
+@pytest.mark.parametrize("bad_grace", [-1, 240, 300, True, 1.5, "abc"])
+def test_chat_estimate_an_han_sai_thi_bo_qua_van_tra_loi(ai, bad_grace):
+    ai.responses = [sse(done("Vẫn trả lời", {**ESTIMATE, "grace_period_months": bad_grace}))]
+    body = ask_chat().json()
+    assert body["reply"] == "Vẫn trả lời" and body["estimate"] is None
+
+
 # ---------------------------------------------------------------------------
 # /api/banks/rank: xếp hạng ngân hàng (việc 15)
 # ---------------------------------------------------------------------------
@@ -603,5 +629,6 @@ def test_rank_dau_vao_sai(payload):
 def test_rank_ranking_tu_choi_thi_bao_cau_tieng_viet(payload):
     res = rank(**payload)
     assert res.status_code == 422 and isinstance(res.json()["detail"], str)
+
 
 
