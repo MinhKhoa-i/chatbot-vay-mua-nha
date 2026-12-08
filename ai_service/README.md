@@ -128,6 +128,26 @@ Chạy bằng `docker compose exec db psql -U <user> -d <db>` với user/databas
 
 Với cùng công thức UUID, nạp lại cùng nội dung và metadata sẽ nhận diện tài liệu hiện có; nội dung thay đổi tạo phiên bản mới. Nếu cùng nội dung nhưng metadata khác, API có thể trả `DOCUMENT_METADATA_CONFLICT`.
 
+### Nạp dữ liệu ngân hàng
+
+Script `scripts/ingest_banks.py` đọc `data/banks_sample.json` (8 ngân hàng), `docs/quy-trinh-vay.md` và `data/chi_phi_mua_nha.json`, chuyển thành **10 tài liệu Markdown** trong bộ nhớ và upload qua `POST /api/v1/knowledge/documents`:
+
+- Mỗi ngân hàng được gắn `bank_code = id` (ví dụ `"vietcombank"`, `"bidv"`), `title = "<short_name> – <package_name>"`, `source_url`, `last_updated`, và `logical_document_id = uuid5(NAMESPACE_URL, "bank:" + id)` ổn định để nạp lại sẽ tạo phiên bản mới.
+- Hai tài liệu bổ trợ (`docs/quy-trinh-vay.md` và `data/chi_phi_mua_nha.json`) không gắn `bank_code`, dùng `logical_document_id` cố định theo `"doc:quy-trinh-vay"` và `"doc:chi-phi-mua-nha"`.
+- Hỗ trợ các tham số tương tự `ingest_faq.py` (`--dry-run`, `--reviewed-by`, `--reviewed-at`, `--wait`, `--limit`, `--base-url`) và tự gửi header `X-Admin-Key` từ biến môi trường `ADMIN_API_KEY`.
+
+Chạy từ thư mục `ai_service/`:
+
+```bash
+# Kiểm tra và in toàn bộ 10 tài liệu Markdown, chưa gửi gì
+uv run python scripts/ingest_banks.py --dry-run
+
+# Nạp thật và đợi worker xử lý xong
+uv run python scripts/ingest_banks.py --reviewed-by "<tên người review>" --wait
+```
+
+Mỗi lần chạy thật lưu danh sách `document_id` vào `data/snapshots/banks_ingest_<thời gian>.json` (thư mục này không commit).
+
 ### Nạp `docs/quy-trinh-vay.md` — một tài liệu Markdown
 
 Tài liệu quy trình liên tục nên giữ thành một tài liệu; worker tự chia theo heading và giới hạn token. Vì đây là tài liệu tổng hợp nhiều nguồn, không gán URL của riêng một ngân hàng làm `source_url` chung; các liên kết nguồn vẫn được giữ trong nội dung.
