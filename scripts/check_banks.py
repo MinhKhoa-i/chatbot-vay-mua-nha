@@ -620,6 +620,29 @@ def check_chi_phi_mua_nha_file(file_path: Path) -> bool:
             s_url = item.get("source_url")
             if s_url is not None and not is_valid_url(s_url):
                 errors.append(f"{iprefix} source_url ('{s_url}') không hợp lệ")
+            if item.get("code") == "registration_fee":
+                rp = item.get("rate_percent")
+                if not isinstance(rp, (int, float)) or isinstance(rp, bool) or rp <= 0:
+                    errors.append(f"{iprefix} thiếu hoặc sai kiểu 'rate_percent' (phải là số > 0)")
+            if item.get("code") == "notary_fee_contract":
+                brackets = item.get("brackets")
+                if not isinstance(brackets, list) or len(brackets) == 0:
+                    errors.append(f"{iprefix} thiếu hoặc rỗng danh sách 'brackets'")
+                else:
+                    for b_idx, br in enumerate(brackets):
+                        if not isinstance(br, dict):
+                            errors.append(f"{iprefix} brackets[{b_idx}] phải là object")
+                            continue
+                        up_to = br.get("up_to")
+                        if up_to is not None and (not isinstance(up_to, (int, float)) or isinstance(up_to, bool) or up_to <= 0):
+                            errors.append(f"{iprefix} brackets[{b_idx}].up_to phải là số > 0 hoặc null")
+                        for bk in ["fixed", "percent", "over"]:
+                            bv = br.get(bk)
+                            if not isinstance(bv, (int, float)) or isinstance(bv, bool) or bv < 0:
+                                errors.append(f"{iprefix} brackets[{b_idx}].{bk} phải là số >= 0")
+                max_fee = item.get("max_fee")
+                if not isinstance(max_fee, (int, float)) or isinstance(max_fee, bool) or max_fee <= 0:
+                    errors.append(f"{iprefix} thiếu hoặc sai kiểu 'max_fee' (phải là số > 0)")
 
     if warnings:
         print("\n[CẢNH BÁO]:")
@@ -659,7 +682,16 @@ def check_nguong_tham_khao_file(file_path: Path) -> bool:
     if not isinstance(thresholds, dict):
         errors.append("[Root] 'thresholds' phải là object")
     else:
-        for req_t in ["dti", "ltv", "equity_ratio", "emergency_fund", "stress_test"]:
+        for req_t in [
+            "dti",
+            "ltv",
+            "equity_ratio",
+            "emergency_fund",
+            "stress_test",
+            "income_drop",
+            "min_residual_income",
+            "assumed_rate_after_promo",
+        ]:
             if req_t not in thresholds:
                 errors.append(f"[thresholds] Thiếu nhóm '{req_t}'")
         for key, obj in thresholds.items():
@@ -682,6 +714,32 @@ def check_nguong_tham_khao_file(file_path: Path) -> bool:
             scenarios = st.get("scenarios", [])
             if not isinstance(scenarios, list) or len(scenarios) < 2:
                 errors.append("[thresholds.stress_test] phải có ít nhất 2 kịch bản (+2% và +4%)")
+
+        inc_drop = thresholds.get("income_drop", {})
+        if isinstance(inc_drop, dict):
+            id_scenarios = inc_drop.get("scenarios", [])
+            if not isinstance(id_scenarios, list) or len(id_scenarios) < 2:
+                errors.append("[thresholds.income_drop] phải có ít nhất 2 kịch bản giảm thu nhập")
+            else:
+                for idx_s, sc in enumerate(id_scenarios):
+                    if not isinstance(sc, dict) or not sc.get("code"):
+                        errors.append(f"[thresholds.income_drop.scenarios[{idx_s}]] thiếu 'code'")
+                    dp = sc.get("drop_percent") if isinstance(sc, dict) else None
+                    if not isinstance(dp, (int, float)) or isinstance(dp, bool) or dp <= 0:
+                        errors.append(f"[thresholds.income_drop.scenarios[{idx_s}]] 'drop_percent' phải là số > 0")
+
+        mri = thresholds.get("min_residual_income", {})
+        if isinstance(mri, dict):
+            for mk in ["first_person", "each_additional_person"]:
+                mv = mri.get(mk)
+                if not isinstance(mv, (int, float)) or isinstance(mv, bool) or mv <= 0:
+                    errors.append(f"[thresholds.min_residual_income] '{mk}' phải là số > 0")
+
+        arap = thresholds.get("assumed_rate_after_promo", {})
+        if isinstance(arap, dict):
+            rv = arap.get("rate_percent")
+            if not isinstance(rv, (int, float)) or isinstance(rv, bool) or rv <= 0:
+                errors.append("[thresholds.assumed_rate_after_promo] 'rate_percent' phải là số > 0")
 
     if warnings:
         print("\n[CẢNH BÁO]:")

@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "updated_at": "2026-11-26",
+  "version": "1.2.0",
+  "updated_at": "2026-12-08",
   "description": "Các ngưỡng tham khảo tài chính cá nhân trong tư vấn vay mua nhà (DTI, LTV, tỷ lệ vốn tự có, quỹ dự phòng, kịch bản kiểm tra sức chịu đựng khi lãi suất tăng). Dùng làm cơ sở đối chiếu cho bot tư vấn, đánh giá rủi ro và các kịch bản kiểm thử (EVAL-54, EVAL-55). Đây là các quy ước chuyên môn của nhóm dự án dựa trên thực tiễn tư vấn tài chính, không phải quy định pháp lý bắt buộc của Ngân hàng Nhà nước áp dụng cho cá nhân.",
   "thresholds": {
     "dti": {
@@ -84,6 +84,43 @@
         }
       ],
       "as_of": "2026-11-26",
+      "source_url": null
+    },
+    "income_drop": {
+      "name": "Kịch bản thu nhập giảm",
+      "unit": "percent",
+      "basis": "quy ước của nhóm",
+      "scenarios": [
+        {
+          "code": "thu_nhap_giam_20",
+          "name": "Thu nhập giảm 20%",
+          "drop_percent": 20.0
+        },
+        {
+          "code": "thu_nhap_giam_30",
+          "name": "Thu nhập giảm 30%",
+          "drop_percent": 30.0
+        }
+      ],
+      "as_of": "2026-12-08",
+      "source_url": null
+    },
+    "min_residual_income": {
+      "name": "Tiền còn lại tối thiểu mỗi tháng",
+      "unit": "vnd_per_month",
+      "basis": "first_person theo mức lương tối thiểu tháng Vùng I (Nghị định số 293/2025/NĐ-CP, hiệu lực 01/01/2026); each_additional_person theo chuẩn nghèo thu nhập khu vực thành thị năm 2026 (Nghị định số 07/2021/NĐ-CP, tiếp tục áp dụng hết năm 2026 theo Nghị định 351/2025/NĐ-CP)",
+      "formula": "first_person + dependents * each_additional_person",
+      "first_person": 5310000,
+      "each_additional_person": 2000000,
+      "as_of": "2026-12-08",
+      "source_url": "https://xaydungchinhsach.chinhphu.vn/nghi-dinh-so-293-2025-nd-cp-quy-dinh-muc-luong-toi-thieu-doi-voi-nguoi-lao-dong-lam-viec-theo-hop-dong-lao-dong-119251110172808433.htm"
+    },
+    "assumed_rate_after_promo": {
+      "name": "Lãi sau ưu đãi giả định khi khách không nói lãi",
+      "unit": "percent",
+      "basis": "quy ước của nhóm",
+      "rate_percent": 10.0,
+      "as_of": "2026-12-08",
       "source_url": null
     }
   }
