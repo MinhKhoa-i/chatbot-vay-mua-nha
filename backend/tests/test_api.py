@@ -20,7 +20,7 @@ def test_health():
 
 def test_chat_contract():
     body = client.post("/api/chat", json={"message": "quy trình vay", "session_id": "1"}).json()
-    assert set(body) == {"reply", "updated_at", "estimate"}
+    assert set(body) == {"reply", "updated_at", "estimate", "advice"}
     assert client.post("/api/chat", json={"message": ""}).status_code == 422
 
 
@@ -325,9 +325,9 @@ def sse(*events):
                    for name, data in events)
 
 
-def done(reply="Xin chào bạn", estimate=None):
+def done(reply="Xin chào bạn", estimate=None, **extra):
     return ("done", {"conversation_id": SESSION, "client_request_id": "x",
-                     "conversation_version": 1, "reply": reply, "estimate": estimate})
+                     "conversation_version": 1, "reply": reply, "estimate": estimate, **extra})
 
 
 @pytest.fixture
@@ -370,7 +370,7 @@ def test_doc_sse_lay_reply_trong_done(ai):
     res = ask_chat()
     assert res.status_code == 200
     assert res.json()["reply"] == "Xin chào bạn"
-    assert set(res.json()) == {"reply", "updated_at", "estimate"}
+    assert set(res.json()) == {"reply", "updated_at", "estimate", "advice"}
 
     req = ai.requests[0]
     assert req.url == f"{AI_URL}/api/v1/conversations/{SESSION}/messages"
@@ -631,4 +631,112 @@ def test_rank_ranking_tu_choi_thi_bao_cau_tieng_viet(payload):
     assert res.status_code == 422 and isinstance(res.json()["detail"], str)
 
 
+# ---------------------------------------------------------------------------
+# /api/advise và advice trong /api/chat (Issue #107, docs/api.md mục 3.6)
+# ---------------------------------------------------------------------------
+ADVISE_BODY = {"amount": 3_000_000_000, "years": 20, "monthly_income": 40_000_000,
+               "monthly_expenses": 12_000_000, "dependents": 1, "property_value": 4_500_000_000,
+               "own_capital": 1_500_000_000, "age": 35, "income_type": "luong_on_dinh"}
+
+
+def advise(**payload):
+    return client.post("/api/advise", json=payload)
+
+
+def test_advise_vi_du_chuan():
+    pytest.importorskip("finance.advice")  # chờ assess() của #106
+    body = advise(**ADVISE_BODY).json()
+    assert body["rating"] == "rui_ro_cao"
+    assert body["rate_scenarios"][0]["first_payment"] == 28_950_649
+    assert body["input"]["rate"] == 10.0  # lãi giả định
+
+
+def test_advise_khop_api_estimate():
+    pytest.importorskip("finance.advice")
+    body = advise(**ADVISE_BODY).json()
+    est = client.post("/api/estimate", json={"amount": 3_000_000_000, "years": 20,
+                                             "rate": body["input"]["rate"]}).json()
+    assert body["rate_scenarios"][0]["first_payment"] == est["monthly_payment"]
+
+
+def test_advise_chi_co_amount_years():
+    pytest.importorskip("finance.advice")
+    res = advise(amount=3_000_000_000, years=20)
+    assert res.status_code == 200
+    assert res.json()["rating"] == "chua_du_thong_tin"
+
+
+def test_advise_goi_assess_voi_input_va_reference(monkeypatch):
+    seen = {}
+
+    def fake_assess(**kwargs):
+        seen.update(kwargs)
+        return {"rating": "an_toan"}
+    monkeypatch.setattr(main_module, "assess", fake_assess)
+    assert advise(**ADVISE_BODY).json() == {"rating": "an_toan"}
+    assert seen["amount"] == 3_000_000_000 and seen["rate"] is None and seen["method"] == "annuity"
+    assert set(seen["reference"]) == {"thresholds", "costs", "banks"}
+
+
+def test_advise_assess_bao_loi_thi_422(monkeypatch):
+    def fake_assess(**kwargs):
+        raise ValueError("Số tháng ưu đãi phải nhỏ hơn số tháng vay")
+    monkeypatch.setattr(main_module, "assess", fake_assess)
+    res = advise(**ADVISE_BODY)
+    assert res.status_code == 422
+    assert res.json()["detail"] == "Số tháng ưu đãi phải nhỏ hơn số tháng vay"
+
+
+@pytest.mark.parametrize("bad", [
+    {"amount": None},                     # thiếu amount
+    {"years": 40},
+    {"years": 0},
+    {"monthly_income": True},
+    {"amount": 3e9},                      # số nguyên không nhận số thực
+    {"rate": float("nan")},
+    {"dependents": 21},
+    {"age": 17},
+    {"income_type": "khac"},
+    {"promo_rate": 6},                    # ưu đãi phải đi cùng số tháng
+    {"promo_duration_months": 12},
+])
+def test_advise_sai_dau_vao_thi_422(bad):
+    body = {k: v for k, v in {**ADVISE_BODY, **bad}.items() if v is not None}
+    res = client.post("/api/advise", content=json.dumps(body), headers={"Content-Type": "application/json"})
+    assert res.status_code == 422
+
+
+def test_advise_ngan_hang_khong_co_thi_422():
+    res = advise(**ADVISE_BODY, preferred_bank="abc")
+    assert res.status_code == 422
+    assert "abc" in res.json()["detail"]
+
+
+ADVICE = {"input": {"amount": 3_000_000_000, "years": 20, "rate": 10.0}, "rating": "rui_ro_cao",
+          "reasons": ["DTI_VUOT_NGUONG"], "rate_scenarios": [{"code": "co_so", "first_payment": 28_950_649}],
+          "profile": {"monthly_income": 40_000_000}, "ranked_banks": [], "updated_at": "2026-11-26"}
+
+
+def test_chat_chuyen_tiep_advice_nguyen_ven(ai):
+    ai.responses = [sse(done("Khoản vay rủi ro cao...", advice=ADVICE))]
+    body = ask_chat().json()
+    assert body["advice"] == ADVICE and body["estimate"] is None
+
+
+def test_chat_khong_co_advice_thi_null(ai):
+    ai.responses = [sse(done("Hồ sơ gồm..."))]
+    assert ask_chat().json()["advice"] is None
+
+
+@pytest.mark.parametrize("bad", [
+    {k: v for k, v in ADVICE.items() if k != "rating"},          # thiếu rating
+    {k: v for k, v in ADVICE.items() if k != "input"},
+    {k: v for k, v in ADVICE.items() if k != "rate_scenarios"},
+    {**ADVICE, "rating": "tot"},                                  # rating lạ
+    "chuoi",
+])
+def test_chat_advice_sai_thi_null_van_tra_loi(ai, bad):
+    ai.responses = [sse(done("Vẫn trả lời", advice=bad))]
+    body = ask_chat().json()
+    assert body["reply"] == "Vẫn trả lời" and body["advice"] is None
 

@@ -71,7 +71,8 @@ Trả về:
 {
   "reply": "Quy trình vay mua nhà gồm 5 giai đoạn: ...",
   "updated_at": "2026-10-31",
-  "estimate": null
+  "estimate": null,
+  "advice": null
 }
 ```
 
@@ -90,7 +91,7 @@ Trả về:
 
 Backend kiểm tra `advice` trước khi trả (mục 5): thiếu `input`, `rating` hoặc `rate_scenarios`, hay `rating` không thuộc 4 giá trị cho phép thì trả `advice: null`, vẫn trả `reply`. Backend **không** tính lại `advice`. Frontend hiện số đúng như nhận được, không tự tính.
 
-**Hiện trạng:** đã đặt biến môi trường `AI_SERVICE_URL` thì backend hỏi `ai_service` theo mục 5 và trả `estimate` lấy từ event `done`; chưa đặt thì trả một câu cố định (dữ liệu mẫu), `estimate: null`.
+**Hiện trạng:** đã đặt biến môi trường `AI_SERVICE_URL` thì backend hỏi `ai_service` theo mục 5 và trả `estimate` lấy từ event `done`; chưa đặt thì trả một câu cố định (dữ liệu mẫu), `estimate: null`, `advice: null`.
 
 Lỗi riêng của endpoint này: `ai_service` lỗi, không kết nối được hoặc thử lại hết số lần thì trả **`502`** với `detail` là một câu tiếng Việt. Frontend hiện câu báo lỗi chung.
 
@@ -505,6 +506,7 @@ Lưu ý: `max_ltv_percent` tính theo **%** (70), còn `ltv()` trả về **tỷ
 ## 7. Việc còn mở
 - Chế độ mock của frontend tính bằng `schedule()` trong `frontend/src/lib/loan.js`, bản chép của `calculator.py`. Sửa công thức hay câu báo lỗi ở `calculator.py` thì sửa cả bản JS (Định, Sang).
 - `DATA_UPDATED` đang khai báo hai nơi (`backend/app/main.py`, `frontend/src/config.js`). Đổi ngày thì sửa cả hai.
+
 
 
 
