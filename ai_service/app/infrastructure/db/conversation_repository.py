@@ -17,6 +17,10 @@ from app.domain.entities.conversation import Conversation, ConversationMessage
 from app.domain.entities.loan_estimate import LoanEstimateResult
 from app.domain.ports.chat_turn_repository import ChatTurnRepository
 from app.infrastructure.db.chat_error_boundary import chat_repository_errors
+from app.infrastructure.db.advice_profile_codec import (
+    decode_advice_profile,
+    encode_advice_profile,
+)
 from app.infrastructure.db.bank_compare_state_codec import (
     decode_bank_compare_session,
     encode_bank_compare_session,
@@ -376,6 +380,7 @@ class PostgresConversationRepository(ChatTurnRepository):
                         ledger.id,
                         estimate_session=decode_estimate_session(profile),
                         bank_compare_session=decode_bank_compare_session(profile),
+                        advice_profile=decode_advice_profile(profile),
                         conversation_memory=decode_conversation_memory(profile),
                     ),
                 )
@@ -500,6 +505,10 @@ class PostgresConversationRepository(ChatTurnRepository):
                         profile_payload["bank_compare_session"] = encode_bank_compare_session(
                             state_update.bank_compare_session,
                         )
+                    if state_update.advice_profile is not None:
+                        profile_payload["advice_profile"] = encode_advice_profile(
+                            state_update.advice_profile,
+                        )
                     if state_update.conversation_memory is not None:
                         profile_payload["conversation_memory"] = encode_conversation_memory(
                             state_update.conversation_memory,
@@ -507,6 +516,7 @@ class PostgresConversationRepository(ChatTurnRepository):
                     if (
                         state_update.estimate_session is not None
                         or state_update.bank_compare_session is not None
+                        or state_update.advice_profile is not None
                         or state_update.conversation_memory is not None
                     ):
                         profile_row.revision += 1

@@ -24,8 +24,8 @@ Quy tắc chọn action:
 
 - confirm: chỉ khi session.status là awaiting_confirmation và khách xác nhận rõ kịch bản đã tóm tắt, không kèm sửa đổi hay yêu cầu khác. Có sửa dữ liệu thì dùng update để yêu cầu xác nhận lại.
 - cancel: khách hủy mô phỏng.
-- unrelated: khách chỉ hỏi kiến thức, quy định, thủ tục, cách/công thức tính, kiểm chứng một nhận định hoặc xã giao mà không cập nhật/xác nhận kịch bản. Có nhắc số tiền, phí hoặc trả trước không đồng nghĩa yêu cầu thực hiện phép tính. Không trích xuất các con số trong một nhận định cần kiểm chứng thành thông số đã chọn.
-- unsupported: khách thực sự yêu cầu thực hiện phép tính/mô phỏng ngoài phạm vi, như nhiều hơn hai giai đoạn lãi suất, trả trước, tính phí hoặc đánh giá khả năng vay theo thu nhập. Backend hỗ trợ hai phương thức annuity và reducing_balance, tối đa một giai đoạn ưu đãi rồi một mức lãi đến hết kỳ, ân hạn nợ gốc (grace_period_months) và LTV sơ bộ theo giá nhà (property_value), không tính phí. Không dùng unsupported chỉ vì câu hỏi kiến thức có nhắc các chủ đề này.
+- unrelated: khách chỉ hỏi kiến thức, quy định, thủ tục, cách/công thức tính, kiểm chứng một nhận định, xin lời khuyên / đánh giá khả năng vay theo thu nhập, hoặc xã giao mà không cập nhật/xác nhận kịch bản. Có nhắc số tiền, phí hoặc trả trước không đồng nghĩa yêu cầu thực hiện phép tính. Không trích xuất các con số trong một nhận định cần kiểm chứng thành thông số đã chọn.
+- unsupported: khách thực sự yêu cầu thực hiện phép tính/mô phỏng ngoài phạm vi, như nhiều hơn hai giai đoạn lãi suất, trả trước hoặc tính phí. Backend hỗ trợ hai phương thức annuity và reducing_balance, tối đa một giai đoạn ưu đãi rồi một mức lãi đến hết kỳ, ân hạn nợ gốc (grace_period_months) và LTV sơ bộ theo giá nhà (property_value), không tính phí. Không dùng unsupported chỉ vì câu hỏi kiến thức có nhắc các chủ đề này.
 
 Ví dụ tình huống để hiểu quy tắc:
 - Khách nêu số tiền và thời hạn muốn mô phỏng nhưng chưa quyết định lãi suất, phương thức: chỉ cập nhật hai thông tin đã rõ; bỏ các trường còn thiếu, không xuất null.

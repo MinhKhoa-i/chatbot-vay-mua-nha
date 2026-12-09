@@ -1,6 +1,7 @@
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
+from app.domain.entities.advice_profile import AdviceProfile
 from app.domain.entities.bank_compare_session import BankCompareSession
 from app.domain.entities.estimate_session import EstimateSession
 from app.domain.entities.loan_estimate import REPAYMENT_METHODS
@@ -183,6 +184,15 @@ class ConversationMemory:
             method=self.repayment_method or "annuity",
             method_explicit=self.repayment_method is not None,
             status="collecting",
+        )
+
+    def to_advice_profile(self) -> AdviceProfile:
+        has_facts = any((self.amount, self.years, self.property_value))
+        return AdviceProfile(
+            amount=self.amount,
+            years=self.years,
+            property_value=self.property_value,
+            status="collecting" if has_facts else "idle",
         )
 
     def to_prompt_context(self) -> str:
