@@ -5,7 +5,8 @@ from app.infrastructure.prompts.loader import get_prompt_catalog
 
 def test_chat_supports_social_knowledge_and_estimate_routing():
     assert set(ChatIntent) == {
-        ChatIntent.GENERAL, ChatIntent.RETRIEVAL, ChatIntent.ESTIMATE, ChatIntent.BANK_COMPARE,
+        ChatIntent.GENERAL, ChatIntent.RETRIEVAL, ChatIntent.ESTIMATE,
+        ChatIntent.BANK_COMPARE, ChatIntent.ADVICE,
     }
 
 

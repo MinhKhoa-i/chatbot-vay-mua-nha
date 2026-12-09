@@ -8,3 +8,4 @@ class ChatIntent(StrEnum):
     RETRIEVAL = "retrieval"
     ESTIMATE = "estimate"
     BANK_COMPARE = "bank_compare"
+    ADVICE = "advice"

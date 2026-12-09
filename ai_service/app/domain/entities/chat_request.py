@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from app.domain.entities.advice_profile import AdviceProfile
 from app.domain.entities.bank_compare_session import BankCompareSession
 from app.domain.entities.chat_orchestration import ChatIntent
 from app.domain.entities.conversation_memory import ConversationMemory
@@ -23,6 +24,7 @@ class ChatSnapshot:
     request_id: UUID
     estimate_session: EstimateSession = EstimateSession()
     bank_compare_session: BankCompareSession = BankCompareSession()
+    advice_profile: AdviceProfile = AdviceProfile()
     conversation_memory: ConversationMemory = ConversationMemory()
 
 
@@ -52,6 +54,7 @@ class ChatSnapshotUpdate:
     intent: ChatIntent
     estimate_session: EstimateSession | None = None
     bank_compare_session: BankCompareSession | None = None
+    advice_profile: AdviceProfile | None = None
     conversation_memory: ConversationMemory | None = None
 
 
