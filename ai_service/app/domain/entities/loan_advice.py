@@ -17,12 +17,12 @@ class LoanAdviceInput:
 
     amount: int
     years: int
-    method: str = ANNUITY
+    method: str | None = ANNUITY
     rate: Decimal | None = None
     promo_rate: Decimal | None = None
-    promo_duration_months: int = 0
+    promo_duration_months: int | None = 0
     monthly_income: int | None = None
-    existing_monthly_debt: int = 0
+    existing_monthly_debt: int | None = 0
     monthly_expenses: int | None = None
     dependents: int | None = None
     property_value: int | None = None
@@ -32,6 +32,13 @@ class LoanAdviceInput:
     preferred_bank: str | None = None
 
     def __post_init__(self) -> None:
+        # AdviceProfile (#111) để 3 trường này là None khi khách chưa nói: đổi về mặc định của mục 3.6
+        if self.method is None:
+            object.__setattr__(self, "method", ANNUITY)
+        if self.promo_duration_months is None:
+            object.__setattr__(self, "promo_duration_months", 0)
+        if self.existing_monthly_debt is None:
+            object.__setattr__(self, "existing_monthly_debt", 0)
         if not _is_int(self.amount) or self.amount <= 0:
             raise ValueError("amount must be a positive integer")
         if not _is_int(self.years) or not 1 <= self.years <= 35:
