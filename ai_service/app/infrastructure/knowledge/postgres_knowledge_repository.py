@@ -232,6 +232,11 @@ class PostgresKnowledgeRepository:
                            ts_rank_cd(c.textsearch, plainto_tsquery('simple', :query_text)) AS text_score
                     FROM knowledge_chunks c
                     JOIN latest_documents d ON d.id = c.document_id
+                    -- Lọc ngân hàng sau khi đã chọn phiên bản mới nhất, để bản cũ không quay lại.
+                    -- bank_code IS NULL là tài liệu chung (FAQ, quy trình vay, chi phí): luôn giữ.
+                    WHERE CAST(:bank_codes AS text[]) IS NULL
+                       OR d.bank_code IS NULL
+                       OR d.bank_code = ANY(CAST(:bank_codes AS text[]))
                 )
                 SELECT *, GREATEST(vector_score, LEAST(text_score, 1.0)) AS score
                 FROM candidates
@@ -242,6 +247,7 @@ class PostgresKnowledgeRepository:
                 "embedding": vector_literal,
                 "query_text": query.text[:4000],
                 "limit": query.limit,
+                "bank_codes": list(query.bank_codes) if query.bank_codes is not None else None,
             })).mappings().all()
         return tuple(
             KnowledgeEvidence(

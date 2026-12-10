@@ -4,7 +4,9 @@ from datetime import date
 from uuid import uuid4
 
 from app.application.services.knowledge_retrieval import KnowledgeRetrievalService
-from app.domain.entities.knowledge_evidence import KnowledgeEvidence
+import pytest
+
+from app.domain.entities.knowledge_evidence import KnowledgeEvidence, KnowledgeSearchQuery
 
 
 class FakeEmbedder:
@@ -139,3 +141,43 @@ def test_retrieval_keeps_citation_for_a_partially_included_document():
     assert context.evidence == (first, second)
     assert context.citations == ("[1] Hồ sơ", "[2] Quy trình")
     assert context.prompt_context == f"{first_block}\n\n{second_header}{second.body[:3]}"
+
+
+def test_retrieval_passes_bank_codes_to_repository():
+    repository = FakeRepository(())
+    service = KnowledgeRetrievalService(repository, FakeEmbedder())
+
+    asyncio.run(service.retrieve("lãi suất vay mua nhà", bank_codes=("bidv", "vietcombank")))
+
+    assert repository.query.bank_codes == ("bidv", "vietcombank")
+
+
+def test_retrieval_without_bank_codes_keeps_old_behaviour():
+    repository = FakeRepository(())
+    service = KnowledgeRetrievalService(repository, FakeEmbedder())
+
+    asyncio.run(service.retrieve("lãi suất vay mua nhà"))
+
+    assert repository.query.bank_codes is None
+
+
+def test_retrieval_accepts_empty_bank_codes_as_general_documents_only():
+    repository = FakeRepository(())
+    service = KnowledgeRetrievalService(repository, FakeEmbedder())
+
+    asyncio.run(service.retrieve("lãi suất vay mua nhà", bank_codes=()))
+
+    assert repository.query.bank_codes == ()
+
+
+@pytest.mark.parametrize("bad", [["bidv"], ("bidv", ""), ("bidv", None), "bidv"])
+def test_search_query_rejects_invalid_bank_codes(bad):
+    with pytest.raises(ValueError):
+        KnowledgeSearchQuery(text="x", embedding=(1.0,), bank_codes=bad)
+
+
+def test_retrieval_rejects_bank_codes_list_instead_of_hiding_it_as_search_error():
+    service = KnowledgeRetrievalService(FakeRepository(()), FakeEmbedder())
+
+    with pytest.raises(ValueError):
+        asyncio.run(service.retrieve("lãi suất vay mua nhà", bank_codes=["bidv"]))
