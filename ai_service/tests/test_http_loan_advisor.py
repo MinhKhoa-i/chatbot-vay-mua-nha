@@ -1,9 +1,11 @@
 import json
+from dataclasses import fields
 from decimal import Decimal
 
 import httpx
 import pytest
 
+from app.domain.entities.advice_profile import AdviceProfile
 from app.domain.entities.loan_advice import LoanAdviceInput, LoanAdviceResult
 from app.domain.ports.loan_advisor import LoanAdviceError
 from app.infrastructure.finance.http_loan_advisor import HttpLoanAdvisor
@@ -144,7 +146,7 @@ async def test_invalid_json_is_not_a_successful_advice():
     {"rate": Decimal("-1")}, {"rate": float("nan")}, {"promo_rate": Decimal("6")},
     {"promo_duration_months": 12}, {"monthly_income": 0}, {"monthly_income": True},
     {"dependents": 21}, {"age": 17}, {"income_type": "khac"}, {"preferred_bank": " "},
-    {"preferred_bank": "BIDV"}, {"existing_monthly_debt": None},
+    {"preferred_bank": "BIDV"}, {"existing_monthly_debt": -1},
 ])
 def test_loan_advice_input_rejects_invalid_values(kwargs):
     with pytest.raises((ValueError, TypeError)):
@@ -156,3 +158,25 @@ def test_constructor_validates_base_url_and_timeout():
         HttpLoanAdvisor(" ")
     with pytest.raises(ValueError):
         HttpLoanAdvisor("http://backend.test", timeout_seconds=0)
+
+
+def fields_of(profile: AdviceProfile) -> dict:
+    return {f.name: getattr(profile, f.name) for f in fields(profile) if f.name != "status"}
+
+
+def test_loan_advice_input_accepts_advice_profile_fields_directly():
+    # Góp ý PR #128: Hoàn (#112) truyền thẳng hồ sơ AdviceProfile, không phải tự đổi None
+    profile = AdviceProfile(amount=3_000_000_000, years=20, status="collecting")
+    request = LoanAdviceInput(**fields_of(profile))
+    assert request.method == "annuity"
+    assert request.promo_duration_months == 0
+    assert request.existing_monthly_debt == 0
+
+
+def test_none_defaults_are_left_out_of_body_as_backend_defaults():
+    request = LoanAdviceInput(3_000_000_000, 20, method=None, promo_duration_months=None,
+                              existing_monthly_debt=None)
+    assert HttpLoanAdvisor._body(request) == {
+        "amount": 3_000_000_000, "years": 20, "method": "annuity",
+        "promo_duration_months": 0, "existing_monthly_debt": 0,
+    }
