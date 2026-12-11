@@ -71,7 +71,8 @@ Trả về:
 {
   "reply": "Quy trình vay mua nhà gồm 5 giai đoạn: ...",
   "updated_at": "2026-10-31",
-  "estimate": null
+  "estimate": null,
+  "advice": null
 }
 ```
 
@@ -90,7 +91,7 @@ Trả về:
 
 Backend kiểm tra `advice` trước khi trả (mục 5): thiếu `input`, `rating` hoặc `rate_scenarios`, hay `rating` không thuộc 4 giá trị cho phép thì trả `advice: null`, vẫn trả `reply`. Backend **không** tính lại `advice`. Frontend hiện số đúng như nhận được, không tự tính.
 
-**Hiện trạng:** đã đặt biến môi trường `AI_SERVICE_URL` thì backend hỏi `ai_service` theo mục 5 và trả `estimate` lấy từ event `done`; chưa đặt thì trả một câu cố định (dữ liệu mẫu), `estimate: null`.
+**Hiện trạng:** đã đặt biến môi trường `AI_SERVICE_URL` thì backend hỏi `ai_service` theo mục 5 và trả `estimate` lấy từ event `done`; chưa đặt thì trả một câu cố định (dữ liệu mẫu), `estimate: null`, `advice: null`.
 
 Lỗi riêng của endpoint này: `ai_service` lỗi, không kết nối được hoặc thử lại hết số lần thì trả **`502`** với `detail` là một câu tiếng Việt. Frontend hiện câu báo lỗi chung.
 
@@ -328,7 +329,7 @@ Gửi lên:
 
 Quy tắc kiểu giống `/api/estimate`: số nguyên không nhận `true`/`false`, số thực không nhận `NaN`/`Infinity`.
 
-Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng lãi giả định 10%), thu nhập 40 triệu, chi tiêu 12 triệu, 1 người phụ thuộc, nhà 4,5 tỷ, vốn tự có 1,5 tỷ, 35 tuổi, lương ổn định. Các số tiền trả và tổng lãi tính bằng `calculator.py`; ngưỡng (40%, 50%, 6 tháng...) lấy theo `nguong_tham_khao.json` hiện tại, còn `min_residual` ghi `null` vì #105 chưa bổ sung.
+Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng lãi giả định 10%), thu nhập 40 triệu, chi tiêu 12 triệu, 1 người phụ thuộc, nhà 4,5 tỷ, vốn tự có 1,5 tỷ, 35 tuổi, lương ổn định. Các số tiền trả và tổng lãi tính bằng `calculator.py`; ngưỡng (40%, 50%, 6 tháng...) và `min_residual` lấy theo `nguong_tham_khao.json` hiện tại. Kết quả thật đầy đủ (kèm `profile`, `ranked_banks` như mục 3.2) ở `frontend/src/lib/mock/advice_sample.json`.
 
 ```json
 {
@@ -348,7 +349,7 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
     { "code": "thu_nhap_giam_30", "monthly_income": 28000000, "dti_percent": 103.4, "residual": -12950729 }
   ],
   "residual_monthly": -950729,
-  "min_residual": null,
+  "min_residual": 7310000,
   "ltv_percent": 66.67,
   "age_at_maturity": 55,
   "banks_age_exceeded": [],
@@ -370,11 +371,12 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
   ],
   "missing_fields": [],
   "assumptions": [
-    { "code": "lai_gia_dinh", "value": 10.0, "source": "data/nguong_tham_khao.json", "as_of": "2026-11-26" },
+    { "code": "lai_gia_dinh", "value": 10.0, "source": "data/nguong_tham_khao.json", "as_of": "2026-12-08" },
     { "code": "nguong_dti_an_toan", "value": 40.0, "source": "data/nguong_tham_khao.json", "as_of": "2026-11-26" },
-    { "code": "nguong_dti_toi_da", "value": 50.0, "source": "data/nguong_tham_khao.json", "as_of": "2026-11-26" }
+    { "code": "nguong_dti_toi_da", "value": 50.0, "source": "data/nguong_tham_khao.json", "as_of": "2026-11-26" },
+    ...
   ],
-  "updated_at": "2026-11-26"
+  "updated_at": "2026-12-08"
 }
 ```
 
@@ -470,7 +472,7 @@ Mục tiêu: frontend **không đổi** gì, vẫn gọi `POST /api/chat`. Code 
    - `estimate`: backend kiểm tra các trường đầu vào (`amount`, `years`, `rate`, ...) bằng cùng quy tắc của `/api/estimate`. `monthly_payment`, `total_interest` phải là số nguyên ≥ 0; thiếu hoặc sai (số âm, số lẻ, chuỗi) thì backend tự tính lại bằng `calculator.py`. Đầu vào sai thì trả `estimate: null` nhưng vẫn trả `reply`. Trường lạ không có trong hợp đồng bị bỏ.
    - `grace_period_months` (không bắt buộc): lớn hơn 0 thì backend kiểm tra như `/api/estimate` (nhỏ hơn `years * 12`) và tự tính `grace_monthly_payment`, `after_grace_monthly_payment` bằng `calculator.py`. Ân hạn sai thì trả `estimate: null`, vẫn trả `reply`.
    - `advice` (không bắt buộc): kiểm tra theo mục 3.2 rồi chuyển tiếp nguyên vẹn; sai thì trả `advice: null`, vẫn trả `reply` (#107).
-   - `updated_at` của response lấy theo `estimate.updated_at` nếu có, không thì là ngày dữ liệu của backend.
+   - `updated_at` của response lấy theo `estimate.updated_at` nếu có; không có estimate mà có `advice` thì lấy `advice.updated_at`; không thì là ngày dữ liệu của backend.
 4. Thử lại tối đa **3 lần** (tính cả lần đầu) với **cùng** `client_request_id` khi: event `error` có `retryable: true` (chờ `retry_after` giây nếu có), lỗi mạng, hết giờ, HTTP 5xx, hoặc luồng kết thúc mà không có `done`. Lỗi `retryable: false` hoặc HTTP 4xx thì dừng ngay. Hết số lần thì backend trả `502`.
 5. Chưa đặt `AI_SERVICE_URL` thì backend giữ câu trả lời mẫu.
 
@@ -505,6 +507,7 @@ Lưu ý: `max_ltv_percent` tính theo **%** (70), còn `ltv()` trả về **tỷ
 ## 7. Việc còn mở
 - Chế độ mock của frontend tính bằng `schedule()` trong `frontend/src/lib/loan.js`, bản chép của `calculator.py`. Sửa công thức hay câu báo lỗi ở `calculator.py` thì sửa cả bản JS (Định, Sang).
 - `DATA_UPDATED` đang khai báo hai nơi (`backend/app/main.py`, `frontend/src/config.js`). Đổi ngày thì sửa cả hai.
+
 
 
 

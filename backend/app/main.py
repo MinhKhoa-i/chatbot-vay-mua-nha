@@ -14,8 +14,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
+from finance.advice import assess, load_reference
 from finance.calculator import ANNUITY, ltv, max_loan, prepay_fee, schedule
 from finance.ranking import rank_banks
 
@@ -23,7 +24,8 @@ logger = logging.getLogger(__name__)
 
 # Hợp đồng API: xem docs/api.md
 DATA_UPDATED = "2026-10-31"
-BANKS_FILE = Path(__file__).resolve().parents[2] / "data" / "banks_sample.json"
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+BANKS_FILE = DATA_DIR / "banks_sample.json"
 
 app = FastAPI(title="Chatbot vay mua nhà API", version="0.1.0")
 app.add_middleware(
@@ -186,15 +188,21 @@ def chat(req: ChatRequest):
     base_url = ai_service_url()
     if base_url is None:
         # Chưa đặt AI_SERVICE_URL: giữ câu trả lời mẫu (docs/api.md mục 5)
-        return {"reply": SAMPLE_REPLY, "updated_at": DATA_UPDATED, "estimate": None}
+        return {"reply": SAMPLE_REPLY, "updated_at": DATA_UPDATED, "estimate": None, "advice": None}
     try:
         done = ask_ai_service(req.message, req.session_id, base_url)
     except AIServiceError as exc:
         logger.warning("ai_service lỗi: %s (retryable=%s)", exc.code, exc.retryable)
         raise HTTPException(status_code=502, detail=AI_ERROR_DETAIL) from exc
     estimate_card = _estimate_from_done(done.get("estimate"))
-    updated_at = (estimate_card or {}).get("updated_at") or DATA_UPDATED
-    return {"reply": done["reply"], "updated_at": updated_at, "estimate": estimate_card}
+    advice_card = _advice_from_done(done.get("advice"))  # Issue #107: thẻ tư vấn
+    # Có estimate thì lấy ngày của estimate; chỉ có advice thì lấy ngày của advice (góp ý PR #124)
+    advice_date = (advice_card or {}).get("updated_at")
+    updated_at = ((estimate_card or {}).get("updated_at")
+                  or (advice_date if isinstance(advice_date, str) and advice_date else None)
+                  or DATA_UPDATED)
+    return {"reply": done["reply"], "updated_at": updated_at, "estimate": estimate_card,
+            "advice": advice_card}
 
 
 
@@ -446,4 +454,81 @@ def rank(req: RankRequest):
     }
 
 
+# ---------------------------------------------------------------------------
+# POST /api/advise: đánh giá khoản vay bằng assess() của finance/advice.py (Issue #107, docs/api.md mục 3.6)
+#   Backend chỉ trả số và mã, không trả câu văn. Mọi ngưỡng đọc từ data/, không viết cứng.
+# ---------------------------------------------------------------------------
+class AdviseRequest(BaseModel):
+    amount: int = Field(gt=0, strict=True, description="Số tiền vay (VND)")
+    years: int = Field(ge=1, le=35, strict=True)
+    method: Literal["annuity", "reducing_balance"] = ANNUITY
+    rate: Optional[float] = Field(None, ge=0, allow_inf_nan=False,
+                                  description="Lãi sau ưu đãi %/năm; null thì dùng lãi giả định trong nguong_tham_khao.json")
+    promo_rate: Optional[float] = Field(None, ge=0, allow_inf_nan=False, description="Lãi ưu đãi %/năm")
+    promo_duration_months: int = Field(0, ge=0, strict=True, description="Số tháng ưu đãi")
+    monthly_income: Optional[int] = Field(None, gt=0, strict=True, description="Thu nhập ròng hằng tháng của hộ (VND)")
+    existing_monthly_debt: int = Field(0, ge=0, strict=True, description="Nợ khác đang trả hằng tháng (VND)")
+    monthly_expenses: Optional[int] = Field(None, ge=0, strict=True, description="Chi tiêu sinh hoạt hằng tháng (VND)")
+    dependents: Optional[int] = Field(None, ge=0, le=20, strict=True, description="Số người phụ thuộc")
+    property_value: Optional[int] = Field(None, gt=0, strict=True, description="Giá nhà (VND)")
+    own_capital: Optional[int] = Field(None, ge=0, strict=True, description="Vốn tự có (VND)")
+    age: Optional[int] = Field(None, ge=18, le=80, strict=True, description="Tuổi người vay chính")
+    income_type: Optional[Literal["luong_on_dinh", "kinh_doanh", "khong_deu"]] = None
+    preferred_bank: Optional[str] = Field(None, description="id ngân hàng trong data/banks_sample.json")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _khong_nhan_true_false(cls, value):
+        """Không cho true/false thay số (giống EstimateRequest)."""
+        if isinstance(value, bool):
+            raise ValueError("Phải là số, không nhận true/false")
+        return value
+
+    @model_validator(mode="after")
+    def _uu_dai_di_cung_nhau(self):
+        """promo_rate và promo_duration_months phải đi cùng nhau."""
+        if (self.promo_rate is None) != (self.promo_duration_months == 0):
+            raise ValueError("Lãi ưu đãi và số tháng ưu đãi phải nhập cùng nhau")
+        return self
+
+
+@lru_cache(maxsize=1)
+def _reference() -> dict:
+    """Dữ liệu tham chiếu cho assess(), đọc một lần bằng load_reference() của finance/advice.py."""
+    return load_reference(DATA_DIR)
+
+
+@app.post("/api/advise")
+def advise(req: AdviseRequest):
+    if req.preferred_bank is not None:
+        bank_ids = {bank["id"] for bank in _load_banks()["banks"]}
+        if req.preferred_bank not in bank_ids:
+            raise HTTPException(status_code=422,
+                                detail=f"Không có ngân hàng '{req.preferred_bank}' trong dữ liệu")
+    try:
+        return assess(**req.model_dump(), reference=_reference())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# advice trong event `done` của ai_service (Issue #107, docs/api.md mục 3.2 và 5)
+ADVICE_REQUIRED = ("input", "rating", "rate_scenarios")
+ADVICE_RATINGS = ("an_toan", "can_can_nhac", "rui_ro_cao", "chua_du_thong_tin")
+
+
+def _advice_from_done(raw) -> Optional[dict]:
+    """Lấy `advice` trong event `done`. Giống _estimate_from_done() nhưng không tính lại.
+
+    - Không có advice (null) thì trả None.
+    - Thiếu `input`, `rating`, `rate_scenarios`, hoặc `rating` không thuộc 4 giá trị: ghi cảnh báo, trả None
+      (câu trả lời chat vẫn hiện).
+    - Hợp lệ thì trả nguyên vẹn.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or any(key not in raw for key in ADVICE_REQUIRED) \
+            or raw.get("rating") not in ADVICE_RATINGS:
+        logger.warning("Bỏ qua advice không hợp lệ từ ai_service")
+        return None
+    return raw
 
