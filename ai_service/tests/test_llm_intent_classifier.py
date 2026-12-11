@@ -193,7 +193,7 @@ def test_prompts_distinguish_bank_comparison_from_bank_knowledge_requests():
     assert "“Nên chọn ngân hàng nào để vay mua nhà?” → bank_compare." in intent_prompt
     assert "“BIDV cần hồ sơ gì?” → retrieval." in intent_prompt
     assert "Không tự chọn hoặc suy diễn lãi suất giả định cho khách." in intent_prompt
-    assert "giá trị general, retrieval, estimate hoặc bank_compare" in intent_prompt
+    assert "giá trị general, retrieval, estimate, bank_compare hoặc advice" in intent_prompt
     assert "“Ngân hàng nào cho vay mua nhà lợi nhất?”" in extract_prompt
     assert '{"action":"update","updates":{}}' in extract_prompt
 

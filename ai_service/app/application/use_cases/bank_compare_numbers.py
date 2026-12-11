@@ -69,18 +69,26 @@ def bank_compare_numbers_match(
     return _numbers(answer) <= allowed
 
 
+def unit_numbers(answer: str) -> set[Decimal]:
+    """Numbers carrying a money/rate/term unit, or grouped VND amounts.
+
+    Structural ordinals ('Bước 2', 'mục 3'), citations ('[1]') and 'năm đầu (12 tháng)' are skipped.
+    """
+    cleaned_answer = _FIRST_YEAR_12_MONTHS.sub("", _CITATION_PATTERN.sub("", answer))
+    return {
+        number
+        for match in _RETRIEVAL_UNIT_SPAN.finditer(cleaned_answer)
+        for number in _numbers(_RANGE_HYPHEN_PATTERN.sub(" ", match.group(0)))
+    }
+
+
 def retrieval_numbers_match(answer: str, *, sources: tuple[str, ...]) -> bool:
     """Every money/rate/term number in a retrieval reply must appear in the question, memory, or sources.
 
     shortcut: checks numeric values on financial/term units and grouped amounts (skips structural
     ordinals like 'Bước 2' and 'năm đầu (12 tháng)'); keep prompt grounding rules too.
     """
-    cleaned_answer = _FIRST_YEAR_12_MONTHS.sub("", _CITATION_PATTERN.sub("", answer))
-    checked = {
-        number
-        for match in _RETRIEVAL_UNIT_SPAN.finditer(cleaned_answer)
-        for number in _numbers(_RANGE_HYPHEN_PATTERN.sub(" ", match.group(0)))
-    }
+    checked = unit_numbers(answer)
     if not checked:
         return True
     allowed = {

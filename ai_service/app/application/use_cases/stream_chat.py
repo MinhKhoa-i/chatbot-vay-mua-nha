@@ -8,6 +8,7 @@ from dataclasses import asdict
 from app.application.services.chat_response_policy import ChatResponsePolicy
 from app.application.services.request_fingerprint import chat_request_fingerprint
 from app.application.services.retrieval_query import RetrievalQueryBuilder
+from app.application.use_cases.advise_loan import CollectAdviceProfileUseCase
 from app.application.use_cases.bank_compare_numbers import (
     bank_compare_numbers_match,
     retrieval_numbers_match,
@@ -15,8 +16,10 @@ from app.application.use_cases.bank_compare_numbers import (
 from app.application.use_cases.compare_banks import CompareBanksUseCase
 from app.application.use_cases.estimate_loan import EstimateLoanUseCase
 from app.domain.ports.loan_calculator import LoanCalculationError
+from app.domain.entities.bank_compare_session import BankCompareSession
 from app.domain.entities.chat_orchestration import ChatIntent
 from app.domain.entities.conversation_memory import ConversationMemory
+from app.domain.entities.estimate_session import EstimateSession
 from app.domain.entities.knowledge_evidence import GroundedContext
 from app.domain.entities.chat_request import ChatEvent, ChatRequest, ChatSnapshot, ChatSnapshotUpdate, ChatTurnError
 from app.domain.errors import ChatError, RetrievalError, UnexpectedChatError
@@ -59,10 +62,12 @@ class StreamChatUseCase:
         response_policy: ChatResponsePolicy | None = None,
         estimate: EstimateLoanUseCase | None = None,
         bank_compare: CompareBanksUseCase | None = None,
+        advice: CollectAdviceProfileUseCase | None = None,
     ) -> None:
         self._prompts = prompts
         self._estimate = estimate
         self._bank_compare = bank_compare
+        self._advice = advice
         self._completion = completion
         self._repository = repository
         self._classifier = classifier
@@ -101,16 +106,29 @@ class StreamChatUseCase:
             )
             estimate_turn = None
             bank_compare_turn = None
+            advice_turn = None
             if snapshot.estimate_session.active and self._estimate is not None:
                 stage = "estimate"
                 estimate_turn = await self._estimate.execute(
                     request.text, snapshot.estimate_session, history=snapshot.history,
                 )
-            elif snapshot.bank_compare_session.active and self._bank_compare is not None:
+            if (estimate_turn is None or not estimate_turn.handled) and (
+                snapshot.bank_compare_session.active and self._bank_compare is not None
+            ):
                 stage = "bank_compare"
                 bank_compare_turn = await self._bank_compare.execute(
                     request.text, snapshot.bank_compare_session,
                     last_assistant_message=last_assistant_message,
+                )
+            if (
+                (estimate_turn is None or not estimate_turn.handled)
+                and (bank_compare_turn is None or not bank_compare_turn.handled)
+                and snapshot.advice_profile.active
+                and self._advice is not None
+            ):
+                stage = "advice"
+                advice_turn = await self._advice.execute(
+                    request.text, snapshot.advice_profile, history=snapshot.history,
                 )
             stage = "classification"
             try:
@@ -118,6 +136,8 @@ class StreamChatUseCase:
                     intent = ChatIntent.ESTIMATE
                 elif bank_compare_turn is not None and bank_compare_turn.handled:
                     intent = ChatIntent.BANK_COMPARE
+                elif advice_turn is not None and advice_turn.handled:
+                    intent = ChatIntent.ADVICE
                 else:
                     async with asyncio.timeout(10):
                         intent = await self._classifier.classify(
@@ -128,6 +148,7 @@ class StreamChatUseCase:
             estimate_state = None
             estimate_result = None
             bank_compare_state = None
+            advice_state = None
             if intent == ChatIntent.ESTIMATE:
                 stage = "estimate"
                 if self._estimate is None:
@@ -160,9 +181,32 @@ class StreamChatUseCase:
                     intent = ChatIntent.RETRIEVAL
                 else:
                     bank_compare_state = bank_compare_turn.session
+            if intent == ChatIntent.ADVICE:
+                stage = "advice"
+                if self._advice is None:
+                    raise ChatError("ADVICE_NOT_CONFIGURED", stage="advice", retryable=False)
+                if advice_turn is None:
+                    profile = snapshot.advice_profile if snapshot.advice_profile.status != "idle" else (
+                        snapshot.conversation_memory.to_advice_profile()
+                    )
+                    advice_turn = await self._advice.execute(
+                        request.text, profile, history=snapshot.history,
+                    )
+                if not advice_turn.handled:
+                    intent = ChatIntent.RETRIEVAL
+                else:
+                    advice_state = advice_turn.profile
+                    if advice_state.active:
+                        if snapshot.estimate_session.active:
+                            estimate_state = EstimateSession()
+                        if snapshot.bank_compare_session.active:
+                            bank_compare_state = BankCompareSession()
             if intent == ChatIntent.ESTIMATE:
                 grounded = GroundedContext((), "", ())
                 deterministic = estimate_turn.answer
+            elif intent == ChatIntent.ADVICE:
+                grounded = GroundedContext((), "", ())
+                deterministic = advice_turn.answer
             elif intent == ChatIntent.BANK_COMPARE:
                 if bank_compare_turn.result is not None:
                     context = json.dumps({
@@ -243,6 +287,7 @@ class StreamChatUseCase:
                     intent=intent,
                     estimate_session=estimate_state,
                     bank_compare_session=bank_compare_state,
+                    advice_profile=advice_state,
                     conversation_memory=self._updated_memory(
                         snapshot, estimate_state, bank_compare_state, len(snapshot.history) + 1,
                     ),

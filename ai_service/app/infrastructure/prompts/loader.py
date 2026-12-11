@@ -47,6 +47,11 @@ class MarkdownPromptCatalog:
                 },
                 PromptName.ESTIMATE_PROMO_TOO_LONG: {"promo_duration_months": "", "years": ""},
                 PromptName.BANK_COMPARE_QUESTIONS: {"fields_question": "", "assumed_rate_question": ""},
+                PromptName.ADVICE_QUESTIONS: {"fields": ""},
+                PromptName.ADVICE_FALLBACK: {
+                    "rating_text": "", "payment_lines": "", "residual_line": "", "missing_line": "",
+                    "assumption_line": "", "updated_at": "",
+                },
                 PromptName.BANK_COMPARE_RESULT: {
                     "amount": "", "years": "", "method_text": "", "prepay_text": "", "grace_text": "",
                     "property_text": "",

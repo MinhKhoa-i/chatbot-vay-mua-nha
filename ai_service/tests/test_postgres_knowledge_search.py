@@ -54,13 +54,13 @@ async def add_version(session, logical_id, version, *, chunks=1, embedding="[1,0
     values = {
         "id": document_id, "logical_id": logical_id, "version": version,
         "review": "approved", "status": "published", "active": True,
-        "start": None, "end": None, **overrides,
+        "start": None, "end": None, "bank_code": None, **overrides,
     }
     await session.execute(text("""
         INSERT INTO pg_temp.knowledge_documents (
             id, logical_document_id, version_no, review_status,
-            ingestion_status, is_active, effective_from, effective_to
-        ) VALUES (:id, :logical_id, :version, :review, :status, :active, :start, :end)
+            ingestion_status, is_active, effective_from, effective_to, bank_code
+        ) VALUES (:id, :logical_id, :version, :review, :status, :active, :start, :end, :bank_code)
     """), values)
     for ordinal in range(chunks):
         await session.execute(text("""
@@ -74,11 +74,11 @@ async def add_version(session, logical_id, version, *, chunks=1, embedding="[1,0
     return document_id
 
 
-async def search(session, *, limit=10):
+async def search(session, *, limit=10, bank_codes=None):
     # Repository owns this session context; the outer connection owns the rollback.
     repository = PostgresKnowledgeRepository(lambda: session)
     return await repository.search_approved(KnowledgeSearchQuery(
-        text="mortgage", embedding=(1.0, 0.0), limit=limit,
+        text="mortgage", embedding=(1.0, 0.0), limit=limit, bank_codes=bank_codes,
     ))
 
 
@@ -144,3 +144,44 @@ async def test_effective_from_today_is_eligible_and_limit_applies_after_version_
 
     assert len(evidence) == 1
     assert evidence[0].document_id == latest
+
+
+async def add_banks(session):
+    return {
+        code: await add_version(session, uuid4(), 1, bank_code=code)
+        for code in ("bidv", "acb", None)
+    }
+
+
+async def test_bank_codes_keep_listed_banks_and_general_documents(search_session):
+    docs = await add_banks(search_session)
+
+    evidence = await search(search_session, bank_codes=("bidv",))
+
+    assert {item.document_id for item in evidence} == {docs["bidv"], docs[None]}
+    assert {item.bank_code for item in evidence} == {"bidv", None}
+
+
+async def test_no_bank_codes_returns_every_bank(search_session):
+    docs = await add_banks(search_session)
+
+    evidence = await search(search_session)
+
+    assert {item.document_id for item in evidence} == set(docs.values())
+
+
+async def test_empty_bank_codes_returns_only_general_documents(search_session):
+    docs = await add_banks(search_session)
+
+    evidence = await search(search_session, bank_codes=())
+
+    assert [item.document_id for item in evidence] == [docs[None]]
+
+
+async def test_bank_filter_uses_latest_version_bank_code(search_session):
+    logical_id = uuid4()
+    await add_version(search_session, logical_id, 1, bank_code="acb")
+    latest = await add_version(search_session, logical_id, 2, bank_code="bidv")
+
+    assert [item.document_id for item in await search(search_session, bank_codes=("bidv",))] == [latest]
+    assert await search(search_session, bank_codes=("acb",)) == ()

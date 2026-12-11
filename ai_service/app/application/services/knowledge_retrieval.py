@@ -25,7 +25,9 @@ class KnowledgeRetrievalService:
         self._min_score = min_score
         self._max_context_characters = max_context_characters
 
-    async def retrieve(self, text: str) -> GroundedContext:
+    async def retrieve(
+        self, text: str, *, bank_codes: tuple[str, ...] | None = None,
+    ) -> GroundedContext:
         try:
             vectors = await self._embedder.embed_documents([text])
         except ChatError:
@@ -34,13 +36,16 @@ class KnowledgeRetrievalService:
             raise RetrievalError("EMBEDDING_UNAVAILABLE", stage="embedding") from exc
         if len(vectors) != 1 or not vectors[0]:
             raise RetrievalError("EMBEDDING_INVALID_RESPONSE", stage="embedding", retryable=False)
+        # Tạo query ngoài try: bank_codes sai kiểu là lỗi lập trình, không phải kho tri thức hỏng.
+        query = KnowledgeSearchQuery(
+            text=text,
+            embedding=tuple(vectors[0]),
+            limit=self._limit,
+            min_score=self._min_score,
+            bank_codes=bank_codes,
+        )
         try:
-            evidence = await self._repository.search_approved(KnowledgeSearchQuery(
-                text=text,
-                embedding=tuple(vectors[0]),
-                limit=self._limit,
-                min_score=self._min_score,
-            ))
+            evidence = await self._repository.search_approved(query)
         except ChatError:
             raise
         except Exception as exc:
