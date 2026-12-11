@@ -16,6 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from finance.advice import assess, load_reference
 from finance.calculator import ANNUITY, ltv, max_loan, prepay_fee, schedule
 from finance.ranking import rank_banks
 
@@ -25,8 +26,6 @@ logger = logging.getLogger(__name__)
 DATA_UPDATED = "2026-10-31"
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 BANKS_FILE = DATA_DIR / "banks_sample.json"
-THRESHOLDS_FILE = DATA_DIR / "nguong_tham_khao.json"  # ngưỡng tham khảo cho /api/advise (#105)
-COSTS_FILE = DATA_DIR / "chi_phi_mua_nha.json"        # chi phí mua nhà cho /api/advise
 
 app = FastAPI(title="Chatbot vay mua nhà API", version="0.1.0")
 app.add_middleware(
@@ -197,7 +196,11 @@ def chat(req: ChatRequest):
         raise HTTPException(status_code=502, detail=AI_ERROR_DETAIL) from exc
     estimate_card = _estimate_from_done(done.get("estimate"))
     advice_card = _advice_from_done(done.get("advice"))  # Issue #107: thẻ tư vấn
-    updated_at = (estimate_card or {}).get("updated_at") or DATA_UPDATED
+    # Có estimate thì lấy ngày của estimate; chỉ có advice thì lấy ngày của advice (góp ý PR #124)
+    advice_date = (advice_card or {}).get("updated_at")
+    updated_at = ((estimate_card or {}).get("updated_at")
+                  or (advice_date if isinstance(advice_date, str) and advice_date else None)
+                  or DATA_UPDATED)
     return {"reply": done["reply"], "updated_at": updated_at, "estimate": estimate_card,
             "advice": advice_card}
 
@@ -490,19 +493,9 @@ class AdviseRequest(BaseModel):
 
 
 @lru_cache(maxsize=1)
-def _load_reference() -> dict:
-    """Dữ liệu tham chiếu cho assess(): ngưỡng, chi phí mua nhà, ngân hàng."""
-    with THRESHOLDS_FILE.open(encoding="utf-8") as f:
-        thresholds = json.load(f)
-    with COSTS_FILE.open(encoding="utf-8") as f:
-        costs = json.load(f)
-    return {"thresholds": thresholds, "costs": costs, "banks": _load_banks()["banks"]}
-
-
-def assess(**kwargs):
-    """Gọi assess() của finance/advice.py (Issue #106)."""
-    from finance.advice import assess as _assess  # TODO: chuyển lên đầu file khi #106 đã merge
-    return _assess(**kwargs)
+def _reference() -> dict:
+    """Dữ liệu tham chiếu cho assess(), đọc một lần bằng load_reference() của finance/advice.py."""
+    return load_reference(DATA_DIR)
 
 
 @app.post("/api/advise")
@@ -513,7 +506,7 @@ def advise(req: AdviseRequest):
             raise HTTPException(status_code=422,
                                 detail=f"Không có ngân hàng '{req.preferred_bank}' trong dữ liệu")
     try:
-        return assess(**req.model_dump(), reference=_load_reference())
+        return assess(**req.model_dump(), reference=_reference())
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

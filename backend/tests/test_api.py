@@ -644,7 +644,6 @@ def advise(**payload):
 
 
 def test_advise_vi_du_chuan():
-    pytest.importorskip("finance.advice")  # chờ assess() của #106
     body = advise(**ADVISE_BODY).json()
     assert body["rating"] == "rui_ro_cao"
     assert body["rate_scenarios"][0]["first_payment"] == 28_950_649
@@ -652,7 +651,6 @@ def test_advise_vi_du_chuan():
 
 
 def test_advise_khop_api_estimate():
-    pytest.importorskip("finance.advice")
     body = advise(**ADVISE_BODY).json()
     est = client.post("/api/estimate", json={"amount": 3_000_000_000, "years": 20,
                                              "rate": body["input"]["rate"]}).json()
@@ -660,7 +658,6 @@ def test_advise_khop_api_estimate():
 
 
 def test_advise_chi_co_amount_years():
-    pytest.importorskip("finance.advice")
     res = advise(amount=3_000_000_000, years=20)
     assert res.status_code == 200
     assert res.json()["rating"] == "chua_du_thong_tin"
@@ -675,7 +672,7 @@ def test_advise_goi_assess_voi_input_va_reference(monkeypatch):
     monkeypatch.setattr(main_module, "assess", fake_assess)
     assert advise(**ADVISE_BODY).json() == {"rating": "an_toan"}
     assert seen["amount"] == 3_000_000_000 and seen["rate"] is None and seen["method"] == "annuity"
-    assert set(seen["reference"]) == {"thresholds", "costs", "banks"}
+    assert set(seen["reference"]) == {"nguong_tham_khao", "chi_phi_mua_nha", "banks_sample"}
 
 
 def test_advise_assess_bao_loi_thi_422(monkeypatch):
@@ -740,3 +737,14 @@ def test_chat_advice_sai_thi_null_van_tra_loi(ai, bad):
     body = ask_chat().json()
     assert body["reply"] == "Vẫn trả lời" and body["advice"] is None
 
+
+
+def test_chat_chi_co_advice_thi_updated_at_lay_theo_advice(ai):
+    # Góp ý PR #124: không có estimate thì updated_at lấy advice["updated_at"], không rơi về DATA_UPDATED
+    ai.responses = [sse(done("Khoản vay rủi ro cao...", advice=ADVICE))]
+    assert ask_chat().json()["updated_at"] == "2026-11-26"
+
+
+def test_chat_co_ca_estimate_va_advice_thi_updated_at_lay_theo_estimate(ai):
+    ai.responses = [sse(done("...", ESTIMATE, advice={**ADVICE, "updated_at": "2026-12-01"}))]
+    assert ask_chat().json()["updated_at"] == ESTIMATE["updated_at"]
