@@ -1,0 +1,202 @@
+{
+ "input": {
+  "amount": 3000000000,
+  "years": 20,
+  "method": "annuity",
+  "rate": 10.0,
+  "promo_rate": null,
+  "promo_duration_months": 0,
+  "monthly_income": 40000000,
+  "existing_monthly_debt": 0,
+  "monthly_expenses": 12000000,
+  "dependents": 1,
+  "property_value": 4500000000,
+  "own_capital": 1500000000,
+  "age": 35,
+  "income_type": "luong_on_dinh",
+  "preferred_bank": null
+ },
+ "rating": "rui_ro_cao",
+ "reasons": [
+  "DTI_VUOT_NGUONG",
+  "DTI_VUOT_NGUONG_KHI_LAI_TANG_2",
+  "DTI_VUOT_NGUONG_KHI_LAI_TANG_4",
+  "DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_20",
+  "DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_30",
+  "TIEN_CON_LAI_AM"
+ ],
+ "rate_scenarios": [
+  {
+   "code": "co_so",
+   "rate": 10.0,
+   "first_payment": 28950649,
+   "max_payment": 28950729,
+   "max_payment_month": 240,
+   "total_interest": 3948155840,
+   "dti_percent": 72.38
+  },
+  {
+   "code": "lai_tang_2",
+   "rate": 12.0,
+   "first_payment": 33032584,
+   "max_payment": 33032584,
+   "max_payment_month": 1,
+   "total_interest": 4927820160,
+   "dti_percent": 82.58
+  },
+  {
+   "code": "lai_tang_4",
+   "rate": 14.0,
+   "first_payment": 37305624,
+   "max_payment": 37305704,
+   "max_payment_month": 240,
+   "total_interest": 5953349840,
+   "dti_percent": 93.26
+  }
+ ],
+ "income_scenarios": [
+  {
+   "code": "thu_nhap_giam_20",
+   "monthly_income": 32000000,
+   "dti_percent": 90.47,
+   "residual": -8950729
+  },
+  {
+   "code": "thu_nhap_giam_30",
+   "monthly_income": 28000000,
+   "dti_percent": 103.4,
+   "residual": -12950729
+  }
+ ],
+ "residual_monthly": -950729,
+ "min_residual": 7310000,
+ "ltv_percent": 66.67,
+ "age_at_maturity": 55,
+ "banks_age_exceeded": [],
+ "emergency_fund": {
+  "months": 6,
+  "amount": 245704374
+ },
+ "required": {
+  "min_monthly_income": 72376823,
+  "min_property_value": 3750000000,
+  "min_own_capital": 1350000000
+ },
+ "upfront_costs": {
+  "items": [
+   {
+    "code": "registration_fee",
+    "amount": 22500000
+   },
+   {
+    "code": "notary_fee_contract",
+    "amount": 2950000
+   },
+   {
+    "code": "valuation_fee",
+    "amount": null
+   }
+  ],
+  "total_known": 25450000
+ },
+ "alternatives": [
+  {
+   "code": "keo_dai_thoi_han",
+   "amount": 3000000000,
+   "years": 25,
+   "method": "annuity",
+   "monthly_payment": 27261130,
+   "dti_percent": 68.15
+  },
+  {
+   "code": "tra_goc_deu",
+   "amount": 3000000000,
+   "years": 20,
+   "method": "reducing_balance",
+   "monthly_payment": 37500000,
+   "dti_percent": 93.75
+  },
+  {
+   "code": "giam_khoan_vay",
+   "amount": 1657993899,
+   "years": 20,
+   "method": "annuity",
+   "monthly_payment": 16000002,
+   "dti_percent": 40.0
+  },
+  {
+   "code": "them_nguoi_cung_tra",
+   "extra_monthly_income": 32376823
+  }
+ ],
+ "missing_fields": [],
+ "assumptions": [
+  {
+   "code": "lai_gia_dinh",
+   "value": 10.0,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-12-08"
+  },
+  {
+   "code": "nguong_dti_an_toan",
+   "value": 40.0,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-11-26"
+  },
+  {
+   "code": "nguong_dti_toi_da",
+   "value": 50.0,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-11-26"
+  },
+  {
+   "code": "nguong_ltv_toi_da",
+   "value": 80.0,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-11-26"
+  },
+  {
+   "code": "lai_tang_2",
+   "value": 2.0,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-11-26"
+  },
+  {
+   "code": "lai_tang_4",
+   "value": 4.0,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-11-26"
+  },
+  {
+   "code": "thu_nhap_giam_20",
+   "value": 20.0,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-12-08"
+  },
+  {
+   "code": "thu_nhap_giam_30",
+   "value": 30.0,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-12-08"
+  },
+  {
+   "code": "tien_con_lai_toi_thieu",
+   "value": 7310000,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-12-08"
+  },
+  {
+   "code": "so_thang_du_phong",
+   "value": 6,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-11-26"
+  },
+  {
+   "code": "von_tu_co_khuyen_nghi",
+   "value": 30.0,
+   "source": "data/nguong_tham_khao.json",
+   "as_of": "2026-11-26"
+  }
+ ],
+ "updated_at": "2026-12-08"
+}

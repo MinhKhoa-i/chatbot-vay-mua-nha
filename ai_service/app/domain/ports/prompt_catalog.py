@@ -19,6 +19,7 @@ class PromptName(StrEnum):
     ADVICE_QUESTIONS = "advice_questions"
     ADVICE_CANCELLED = "advice_cancelled"
     ADVICE_FALLBACK = "advice_fallback"
+    ADVICE_WHAT_IF = "advice_what_if"
     INTENT_CLASSIFICATION = "intent_classification"
     CHAT_SYSTEM = "chat_system"
     TURN_GUIDANCE = "turn_guidance"
