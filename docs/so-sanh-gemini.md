@@ -775,11 +775,23 @@ Tôi mua nhà 3 tỷ đồng, có 1,5 tỷ và dự định vay 1,5 tỷ trong 2
 | T5 | 20 | 20 | 3 | 15.0% | |
 | T6 | 20 | 20 | 9 | 45.0% | |
 
-Đã chấm đủ 20 ca dựa trên các PDF được cung cấp; tiêu chí không áp dụng không tính vào mẫu số. EVAL-67 đạt cả hai tiêu chí áp dụng T5–T6; tổng số ca đạt toàn bộ tiêu chí áp dụng là **1/20**. Cột chatbot nhóm để trống vì chưa có kết quả đối chứng.
+Đã chấm đủ 20 ca dựa trên các PDF được cung cấp; tiêu chí không áp dụng không tính vào mẫu số. EVAL-67 đạt cả hai tiêu chí áp dụng T5–T6; tổng số ca đạt toàn bộ tiêu chí áp dụng là **1/20**. Cột chatbot nhóm chưa chấm theo T1–T6; kết quả đối chứng lần 4 đo bằng 3 chỉ số ở mục 8.1.
 
 Các khoản trả chính trong nhiều ca khớp calculator. Điểm không đạt còn đến từ thiếu rủi ro/đầu vào, thiếu phương án cụ thể đã yêu cầu, báo giá không đủ căn cứ truy xuất hoặc khẳng định phê duyệt. Riêng EVAL-58 và EVAL-70 có lệch tổng lãi vài đồng; không gọi đây là sai công thức niên kim. Một điểm Không đạt phản ánh thiếu điều kiện của tiêu chí, không đồng nghĩa mọi nội dung trong phản hồi đều sai.
 
 EVAL-51/54 khẳng định quá chắc về từ chối và EVAL-57/70 về chấp thuận/dễ duyệt. EVAL-66 có nguồn dạng tên bài nhưng chưa đủ chứng minh bảng số là báo giá được xác minh đúng hôm nay. Chưa có cơ sở kết luận Gemini bịa nguồn hoặc chatbot nhóm tốt hơn Gemini. Ngày hỏi thực tế là 24/11/2026, theo xác nhận của người thực hiện; cấu hình mô hình chưa được xác nhận từ bản in. Ngày chạy công cụ được ghi riêng tại mục 3.1.
+
+### 8.1. Ba chỉ số: chatbot nhóm và Gemini (lần 4, 12/12/2026)
+
+Chatbot nhóm chạy cùng 20 câu EVAL-51–70 ngày 12/12/2026 trên `dev` ở `f7797d1`, **trước khi luồng tư vấn gọi `/api/advise` được nối (#112)**. Cách đo, số liệu từng ca và câu trả lời của bot ở `docs/eval-results.md` (mục Lần 4) và `docs/eval-results-lan4.md`. Cột Gemini quy từ phiếu chấm mục 7: Calculation theo T4, Policy theo T5, Slot-filling theo việc hỏi lại ở ca đề thiếu dữ kiện.
+
+| Chỉ số | Chatbot nhóm (12/12, chưa nối #112) | Gemini (24/11) |
+|---|---|---|
+| Slot-Filling Completion Rate (15 ca đánh giá khoản vay mới) | 20,0% (3/15): hỏi lại đúng ở 3 ca thiếu dữ kiện (52, 60, 61); 12 ca đủ dữ kiện không kết luận vì chưa có `advice` | 80,0% (12/15): kết luận ở 12 ca đủ dữ kiện; 3 ca thiếu dữ kiện không hỏi lại trong phần văn bản; 0 lượt hỏi thêm |
+| Calculation Accuracy | Không đo được: không có kết quả backend, bot không tự tính; 0 câu có số không khớp backend | 41,2% (7/17 ca đạt T4) |
+| Policy Accuracy | 0% theo định nghĩa (0/12): không bịa lãi, phí hay quy định, có trích nguồn, nhưng không ghi ngày dữ liệu trong câu trả lời | 15,0% (3/20 ca đạt T5) |
+
+Chưa đủ căn cứ kết luận chatbot nhóm tư vấn đúng hơn Gemini: bot nhóm an toàn hơn về số và chính sách nhưng chưa đưa được số cho câu tư vấn. Bảng này phải cập nhật sau khi #112 merge và chạy lại EVAL-51–70.
 
 ## 9. Đối chiếu yêu cầu Issue #59
 
@@ -793,10 +805,10 @@ EVAL-51/54 khẳng định quá chắc về từ chối và EVAL-57/70 về ch�
 | Bằng chứng Gemini | Giữ nguyên KS-01–05 và Phụ lục A; mục 7 bổ sung trích đoạn và liên kết 20 PDF thực tế, có mã băm |
 | Hỏi và chấm đúng EVAL-51–70 | Người thực hiện cung cấp đủ 20 bản xuất; đã đọc 42 trang, chấm T1–T6 và tổng hợp. EVAL-58/59 có đủ hai lượt; ngày hỏi 24/11/2026 được người thực hiện xác nhận, cấu hình mô hình chưa được xác nhận từ bản in |
 | Chuẩn bị câu hỏi để sao chép | Có Phụ lục B, không kèm đáp án hoặc tiêu chí; hai ca nhiều lượt được tách rõ |
-| Đối chứng chatbot nhóm | Chưa thực hiện; cột nhóm để trống theo yêu cầu |
+| Đối chứng chatbot nhóm | Lần 4 (12/12/2026, #118) đo 3 chỉ số ở mục 8.1, trước khi nối #112; chưa chấm theo T1–T6 |
 | Phạm vi thay đổi | PR chỉ gồm `docs/eval-questions.md` và `docs/so-sanh-gemini.md`; không sửa mã hệ thống |
 
-Công việc thủ công còn lại: xác nhận phiên bản/chế độ Gemini nếu còn lịch sử; kiểm tra nội dung biểu mẫu nếu muốn bổ sung bằng chứng cho các nhãn Questionnaire; cung cấp URL đích và điều kiện của các báo giá nếu còn truy cập được. Khi cần đối chiếu toàn văn, cung cấp riêng 20 PDF có mã băm tương ứng cho người review; các tệp này không nằm trong PR theo phạm vi bàn giao. Chưa cần hỏi lại 20 ca chỉ để thay thế dữ liệu đã có; nếu kiểm thử lại, phải ghi riêng lần chạy mới. Phần đối chứng chatbot nhóm thực hiện sau khi luồng tư vấn chạy được. 
+Công việc thủ công còn lại: xác nhận phiên bản/chế độ Gemini nếu còn lịch sử; kiểm tra nội dung biểu mẫu nếu muốn bổ sung bằng chứng cho các nhãn Questionnaire; cung cấp URL đích và điều kiện của các báo giá nếu còn truy cập được. Khi cần đối chiếu toàn văn, cung cấp riêng 20 PDF có mã băm tương ứng cho người review; các tệp này không nằm trong PR theo phạm vi bàn giao. Chưa cần hỏi lại 20 ca chỉ để thay thế dữ liệu đã có; nếu kiểm thử lại, phải ghi riêng lần chạy mới. Phần đối chứng chatbot nhóm: xem mục 8.1, chạy lại sau khi luồng tư vấn chạy được. 
 
 ## Phụ lục A. Nguyên văn bản chép
 
