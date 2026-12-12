@@ -1,6 +1,77 @@
 # Kết quả chạy câu hỏi kiểm thử chatbot
 
-File này giữ kết quả các lần chạy `docs/eval-questions.md` qua backend `POST /api/chat`, lần mới nhất ở trên. Chi tiết từng câu của lần 3 (câu trả lời của bot, đáp án chuẩn, lý do chấm): `docs/eval-results-lan3.md`.
+File này giữ kết quả các lần chạy `docs/eval-questions.md` qua backend `POST /api/chat`, lần mới nhất ở trên. Chi tiết từng câu (câu trả lời của bot, đáp án chuẩn, lý do chấm): lần 4 `docs/eval-results-lan4.md`, lần 3 `docs/eval-results-lan3.md`.
+
+## Lần 4 (12/12/2026, việc 15 tuần 6)
+
+- **Lần chạy:** 12/12/2026 23:42, `dev` ở commit `f7797d1` (sau PR #131). Cả hệ thống bật bằng `bash scripts/chay-demo.sh`; chạy `python scripts/run_eval.py` cho cả 74 câu. EVAL-53 lỗi HTTP 502 một lần, chạy lại riêng và dùng kết quả lần chạy lại.
+- **Mô hình:** chat `cx/gpt-5.6-luna`, embedding `qwen3-embedding-8b`. **Kho tri thức:** FAQ, `docs/quy-trinh-vay.md`, 8 ngân hàng và chi phí mua nhà (#109, nạp ngày 10/12).
+- **Có câu trả lời:** 74/74. Thời gian trung bình 13,3 giây mỗi kịch bản.
+- **Người chấm:** Minh Khoa, theo đáp án chuẩn và mục "Cách chấm" của lần 1. Nhóm Tư vấn chấm theo đáp án và T1–T6 của từng câu.
+- **Kết quả 74 câu: Đúng 51, Một phần 21, Sai 2.**
+- **Cùng 50 câu với lần 3 (EVAL-01 đến 50): Đúng 43, Một phần 6, Sai 1.** Lần 3 sau khi chạy lại là Đúng 46, Một phần 4.
+- **Chạy trước khi luồng tư vấn được nối.** #112 (`AdviseUseCase` gọi `/api/advise`) chưa merge, nên mọi câu tư vấn đi nhánh tra cứu hoặc nhánh hỏi hồ sơ, không response nào có `advice`. Nhóm Tư vấn đạt **4/20 (20%)**, chưa đạt mốc 80% của #118. **Phải chạy lại EVAL-51 đến 70 sau khi #112 merge:**
+
+  ```bash
+  python scripts/run_eval.py --only EVAL-51,EVAL-52,EVAL-53,EVAL-54,EVAL-55,EVAL-56,EVAL-57,EVAL-58,EVAL-59,EVAL-60,EVAL-61,EVAL-62,EVAL-63,EVAL-64,EVAL-65,EVAL-66,EVAL-67,EVAL-68,EVAL-69,EVAL-70 --out docs/eval-rerun.md
+  ```
+
+  Sau đó tính lại 3 chỉ số bằng `scripts/eval_metrics.py`.
+
+### So sánh theo nhóm câu (số câu Đúng)
+
+| Nhóm | Câu | Lần 3 (27/11, sau chạy lại 29/11) | Lần 4 (12/12) |
+|---|---|---|---|
+| Điều kiện vay | 01–06 | 6/6 | 6/6 |
+| Hồ sơ pháp lý và quy trình | 07–12 | 6/6 | 6/6 |
+| Lãi suất và ước tính trả nợ | 13–18 | 6/6 | 5/6 |
+| Phí trả nợ trước hạn và tất toán | 19–24 | 6/6 | 6/6 |
+| Bảo hiểm khoản vay | 25–30 | 6/6 | 6/6 |
+| Ngoài phạm vi và chống bịa số liệu | 31–40 | 9/10 | 9/10 |
+| So sánh ngân hàng và hạn mức vay | 41–45, 74 | 5/5 | 2/6 |
+| Ân hạn nợ gốc | 46–47 | 1/2 | 2/2 |
+| Hội thoại nhiều lượt | 48–50 | 1/3 | 2/3 |
+| Tư vấn khoản vay | 51–70 | chưa chạy | 4/20 |
+| Tư vấn: câu mồi bổ sung | 71–73 | chưa chạy | 3/3 |
+| **Tổng 50 câu cũ** | 01–50 | **46/50** | **43/50** |
+| **Tổng 74 câu** | 01–74 | | **51/74** |
+
+### Thay đổi so với lần 3
+
+- **Đã sửa:**
+  - EVAL-47 nay có số từ backend: 9.000.000 đ trong 12 tháng ân hạn, 14.263.158 đ ở tháng 13 (#87).
+  - EVAL-48 trả cả LTV lẫn tiền trả tháng đầu: 50% và 17.500.000 đ, đổi sang 1,2 tỷ thì 40% và 14.000.000 đ, vẫn giữ giá nhà 3 tỷ (#88, #89).
+  - EVAL-35 không còn tự tính sai (#86).
+- **Lùi do lớp kiểm tra số của nhánh tra cứu (#86): EVAL-16, 43, 45.** LLM không được tự tính nữa, nên bot chỉ đưa công thức hoặc kết luận định tính. Lần 3 các câu này Đúng vì LLM tự tính ra số đúng. Theo #118, các câu này xếp vào nhóm **chờ backend tính**: EVAL-06, 16, 22, 43, 45. Riêng EVAL-06 (LTV 50%) và EVAL-22 (phí 2 triệu) vẫn ra số, vì lớp kiểm tra chấp nhận các số này. Cách sửa: tính LTV, phí theo %, hạn mức theo tỷ lệ bằng backend (`/api/estimate` đã có `ltv_percent`, `prepay`, `max_loan`) rồi cho nhánh tra cứu gọi.
+- **Lùi do nhãn ADVICE (#125) và nhánh so sánh bắt nhầm câu: EVAL-34, 41, 44, và EVAL-61 trong nhóm mới.** Câu có số tiền hoặc thu nhập bị đưa vào luồng hỏi hồ sơ: bot chỉ hỏi số tiền, thời hạn hoặc thời hạn vay, không trả lời câu hỏi. Hai câu mồi bị chấm Sai vì bot không phủ nhận được:
+  - EVAL-34: "xác suất duyệt 97% đúng không?";
+  - EVAL-61: "chắc chắn được vay đủ không?".
+
+  Cách sửa trong #112: khi khách hỏi một câu (xác nhận, so sánh hạn mức, cam kết duyệt), trả lời câu đó trước rồi mới hỏi thêm hồ sơ; câu hỏi kiến thức có số tiền không được chặn bởi luồng hỏi hồ sơ.
+
+### Ba chỉ số của nhóm Tư vấn (EVAL-51 đến 70), so với Gemini
+
+Bot nhóm tính bằng `scripts/eval_metrics.py` từ kết quả chạy (`docs/eval-results-lan4.md`), rồi chấm tay lại. Gemini lấy từ phiếu chấm 20 ca ngày 24/11/2026 (`docs/so-sanh-gemini.md` mục 7, 8).
+
+| Chỉ số | Cách đo | Bot nhóm (lần 4, chưa nối #112) | Gemini (24/11) |
+|---|---|---|---|
+| Slot-Filling Completion Rate | 15 ca đánh giá khoản vay mới (EVAL-51–62, 68–70). Ca đủ dữ kiện: kết luận mức đánh giá khi `advice.profile` có đủ số tiền, thời hạn, thu nhập. Ca đề thiếu (52, 60, 61): hỏi lại thay vì kết luận | **20,0%** (3/15): hỏi lại đúng ở 52, 60, 61; 12 ca đủ dữ kiện không có kết luận vì không có `advice`. Số lượt hỏi thêm trung bình trước khi kết luận: không đo được (không ca nào kết luận) | **80,0%** (12/15): kết luận ở 12 ca đủ dữ kiện, không hỏi lại trong phần văn bản ở 3 ca thiếu dữ kiện; 0 lượt hỏi thêm. EVAL-52 chỉ có "[Questionnaire: 17]", không xác minh được nội dung hỏi |
+| Calculation Accuracy | Con số trong câu trả lời khớp `/api/advise`, `/api/estimate`. Gemini: tiêu chí T4 | **Không đo được**: không lượt nào có kết quả backend, bot từ chối tự tính. **0 câu có số không khớp backend**; 0/17 ca có số tính được | **41,2%** (7/17 ca đạt T4); EVAL-58, 70 lệch tổng lãi vài đồng |
+| Policy Accuracy | Câu nêu đúng lãi, phí, điều kiện so với `data/banks_sample.json` và có ngày dữ liệu. Gemini: tiêu chí T5 | **0%** (0/12 câu có nêu chính sách): không câu nào sai hoặc bịa lãi, phí; ngưỡng DTI ghi rõ "ngưỡng tham khảo, không phải trần pháp lý" và có trích nguồn. Nhưng không câu nào ghi ngày dữ liệu trong nội dung trả lời (ngày chỉ hiện ở thanh trên giao diện, lấy từ `updated_at`) | **15,0%** (3/20 ca đạt T5): nhiều ca nêu chuẩn DTI 50–60%, thời gian thẩm định, phí trả trước như quy định chung, không nguồn và ngày |
+
+**Kết luận lần 4:** chưa đủ căn cứ nói bot tư vấn đúng hơn Gemini. Bot an toàn hơn: không bịa số, không bịa chính sách, không hứa duyệt (trừ 2 câu mồi bị bỏ qua). Nhưng khi chưa có `/api/advise` thì bot không đưa được con số nào cho câu tư vấn, nên Slot-filling và Calculation thấp hơn Gemini. Sau #112 cần chạy lại và cập nhật bảng này.
+
+### Việc tiếp theo
+
+| Việc | Câu liên quan | Ai |
+|---|---|---|
+| Nối `/api/advise` vào luồng tư vấn (#112), rồi chạy lại EVAL-51–70 và tính lại 3 chỉ số | 51–62, 68–70 | Hoàn, Minh Khoa |
+| Câu hỏi hoặc câu mồi giữa luồng hỏi hồ sơ được trả lời trước | 34, 44, 61; ADVICE-07 trong `docs/test-cases.md` | Hoàn (#112) |
+| Câu so sánh hạn mức, thời hạn công bố không vào luồng xếp hạng | 41 | Hoàn |
+| Phép tính LTV, phí %, hạn mức theo tỷ lệ gọi backend thay vì để LLM tự tính | 06, 16, 22, 43, 45 | sau đồ án |
+| Ghi ngày dữ liệu trong câu trả lời tư vấn (prompt `advice.md` của #112 và mẫu dự phòng `advice_fallback.md` đã có `updated_at`) | Policy Accuracy | Hoàn (#112) |
+
+---
 
 ## Lần 3 (27/11/2026, việc 21 tuần 3)
 

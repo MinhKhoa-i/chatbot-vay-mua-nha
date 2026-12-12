@@ -6,7 +6,8 @@ Chạy từ thư mục gốc repo, chỉ dùng thư viện chuẩn của Python:
     python scripts/run_eval.py
     python scripts/run_eval.py --only EVAL-01,EVAL-31 --out docs/eval-rerun.md
 Mặc định ghi vào docs/eval-rerun.md (không ghi đè mốc docs/eval-results.md trừ khi truyền --overwrite);
-cột "Kết quả" để "Chưa chấm" cho người chấm điền.
+cột "Kết quả" để "Chưa chấm" cho người chấm điền. Cạnh file markdown còn ghi file .json cùng tên (câu trả lời,
+estimate, advice của từng lượt) để scripts/eval_metrics.py tính 3 chỉ số của nhóm Tư vấn (#118).
 """
 
 import argparse
@@ -84,7 +85,8 @@ def ask(base_url: str, question: str, timeout: float, session_id: str | None = N
         return {"status": None, "error": f"Không gọi được backend: {exc}", "seconds": time.monotonic() - started}
     result = {"status": status, "seconds": time.monotonic() - started}
     if status == 200:
-        result.update(reply=body.get("reply", ""), estimate=body.get("estimate"), updated_at=body.get("updated_at"))
+        result.update(reply=body.get("reply", ""), estimate=body.get("estimate"), advice=body.get("advice"),
+                      updated_at=body.get("updated_at"))
     else:
         result["error"] = f"HTTP {status}: {body.get('detail', body)}"
     return result
@@ -143,6 +145,9 @@ def render(items: list[dict], base_url: str, started: datetime) -> str:
                 lines += ["**Bot trả lời:**", "", f"> {reply}", ""]
                 if result.get("estimate"):
                     lines += [f"**estimate:** `{json.dumps(result['estimate'], ensure_ascii=False)}`", ""]
+                if advice := result.get("advice"):
+                    summary = {key: advice.get(key) for key in ("rating", "missing_fields", "profile")}
+                    lines += [f"**advice:** `{json.dumps(summary, ensure_ascii=False)}`", ""]
             else:
                 lines += [f"**Lỗi:** {result.get('error')}", ""]
             lines += ["**Kết quả:** Chưa chấm. **Lý do:** ", ""]
@@ -199,7 +204,10 @@ def main(argv: list[str] | None = None) -> int:
               f"{last.get('status')} {result['seconds']:.1f}s {last.get('error', '')}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(render(items, base_url, started), encoding="utf-8")
-    print(f"Đã ghi {args.out}")
+    raw = {"started": started.isoformat(timespec="minutes"), "commit": git_commit(), "base_url": base_url,
+           "items": items}
+    args.out.with_suffix(".json").write_text(json.dumps(raw, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"Đã ghi {args.out} và {args.out.with_suffix('.json').name}")
     return 0
 
 
