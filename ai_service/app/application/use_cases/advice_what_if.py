@@ -11,6 +11,7 @@ import re
 from dataclasses import replace
 
 from app.application.use_cases.advice_numbers import RATING_TEXT, advice_numbers_match
+from app.application.use_cases.compare_banks import format_date
 from app.application.use_cases.estimate_loan import format_rate, format_vnd
 from app.domain.entities.advice_profile import (
     ADVICE_FIELDS,
@@ -129,6 +130,6 @@ def render_what_if(before: dict, after: dict, prompts: PromptCatalog) -> str:
     )
     dates = [value for value in (before.get("updated_at"), after.get("updated_at")) if value]
     text = prompts.get(PromptName.ADVICE_WHAT_IF).format(
-        table=table, updated_at=max(dates) if dates else "chưa rõ",
+        table=table, updated_at=format_date(max(dates)) if dates else "chưa rõ",
     )
     return re.sub(r"\n{3,}", "\n\n", text).strip()

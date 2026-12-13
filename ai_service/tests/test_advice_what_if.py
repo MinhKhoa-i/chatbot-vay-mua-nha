@@ -1,6 +1,7 @@
 """Issue #114: phương án "nếu… thì sao". Fixture sinh bằng assess() thật của backend (#130)."""
 
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -110,6 +111,9 @@ def test_25_year_table_matches_issue_numbers():
     assert "| Đánh giá | rủi ro cao | rủi ro cao |" in text
     assert "Số tiền vay" not in text  # dòng không đổi thì không hiện
     assert "lấy phương án này" in text and "chỉ để tham khảo" in text
+    # Ngày hiện dạng dd/mm/yyyy như các câu trả lời khác, không phải 2026-12-08 (#116, ADVICE-09).
+    assert re.search(r"Dữ liệu cập nhật ngày \d{2}/\d{2}/\d{4}\.", text)
+    assert not re.search(r"\d{4}-\d{2}-\d{2}", text)
 
 
 def test_income_table_shows_new_income_and_rating():

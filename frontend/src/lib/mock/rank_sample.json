@@ -109,7 +109,7 @@
   "assumptions": {
     "floating_rate": 10.0
   },
-  "updated_at": "2026-11-16",
+  "updated_at": "2026-12-02",
   "is_sample": true,
   "_ghi_chu": "Kết quả thật của POST /api/banks/rank với amount=1500000000, years=20, method=annuity, assumed_floating_rate=10 (tạo lại bằng backend khi dữ liệu ngân hàng đổi). Chỉ dùng cho chế độ mock."
 }
