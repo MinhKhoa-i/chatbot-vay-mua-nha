@@ -35,7 +35,7 @@ class FakeRepository(ChatTurnRepository):
     async def claim(self, request: ChatRequest, request_hash: str) -> ChatClaim:
         return self.claim_result
 
-    async def commit(self, request: ChatRequest, *, request_id, lease_token, snapshot_version, answer, state_update=None, estimate=None) -> ChatCommit:
+    async def commit(self, request: ChatRequest, *, request_id, lease_token, snapshot_version, answer, state_update=None, estimate=None, advice=None) -> ChatCommit:
         self.commits += 1
         if self.commit_error:
             return ChatCommit({}, 409, None, None, snapshot_version, error_code=self.commit_error)

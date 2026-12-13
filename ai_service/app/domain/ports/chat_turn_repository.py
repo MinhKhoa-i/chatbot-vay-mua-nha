@@ -18,6 +18,7 @@ class ChatTurnRepository(Protocol):
         answer: str,
         state_update: ChatSnapshotUpdate | None = None,
         estimate: LoanEstimateResult | None = None,
+        advice: dict | None = None,
     ) -> ChatCommit: ...
 
     async def fail(

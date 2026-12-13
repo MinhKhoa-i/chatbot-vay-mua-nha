@@ -159,6 +159,48 @@ class ConversationMemory:
             source_seq=source_seq,
         )
 
+    def merge_advice(
+        self,
+        *,
+        amount: int | None,
+        years: int | None,
+        user_provided_rate: Decimal | None,
+        promo_rate: Decimal | None,
+        promo_duration_months: int | None,
+        repayment_method: str | None,
+        property_value: int | None,
+        source_seq: int,
+    ) -> "ConversationMemory":
+        updated_years = years if years is not None else self.years
+        has_promo_update = promo_rate is not None or promo_duration_months is not None
+        return replace(
+            self,
+            amount=amount if amount is not None else self.amount,
+            years=updated_years,
+            user_provided_rate=(
+                user_provided_rate if user_provided_rate is not None else self.user_provided_rate
+            ),
+            promo_rate=promo_rate if has_promo_update else self.promo_rate,
+            promo_duration_months=(
+                promo_duration_months if has_promo_update else self.promo_duration_months
+            ),
+            repayment_method=repayment_method if repayment_method is not None else self.repayment_method,
+            property_value=property_value if property_value is not None else self.property_value,
+            prepay_month=(
+                self.prepay_month
+                if updated_years is None or self.prepay_month is None or self.prepay_month < updated_years * 12
+                else None
+            ),
+            grace_period_months=(
+                self.grace_period_months
+                if updated_years is None
+                or self.grace_period_months is None
+                or self.grace_period_months < updated_years * 12
+                else None
+            ),
+            source_seq=source_seq,
+        )
+
     def to_estimate_session(self) -> EstimateSession:
         has_facts = any((
             self.amount, self.years, self.user_provided_rate, self.promo_rate,
