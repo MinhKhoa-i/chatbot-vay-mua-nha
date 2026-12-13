@@ -775,7 +775,7 @@ Tôi mua nhà 3 tỷ đồng, có 1,5 tỷ và dự định vay 1,5 tỷ trong 2
 | T5 | 20 | 20 | 3 | 15.0% | |
 | T6 | 20 | 20 | 9 | 45.0% | |
 
-Đã chấm đủ 20 ca dựa trên các PDF được cung cấp; tiêu chí không áp dụng không tính vào mẫu số. EVAL-67 đạt cả hai tiêu chí áp dụng T5–T6; tổng số ca đạt toàn bộ tiêu chí áp dụng là **1/20**. Cột chatbot nhóm chưa chấm theo T1–T6; kết quả đối chứng lần 4 đo bằng 3 chỉ số ở mục 8.1.
+Đã chấm đủ 20 ca dựa trên các PDF được cung cấp; tiêu chí không áp dụng không tính vào mẫu số. EVAL-67 đạt cả hai tiêu chí áp dụng T5–T6; tổng số ca đạt toàn bộ tiêu chí áp dụng là **1/20**. Cột chatbot nhóm chưa chấm theo T1–T6; kết quả đối chứng đo bằng 3 chỉ số ở mục 8.1 (lần 4) và 8.2 (lần 5).
 
 Các khoản trả chính trong nhiều ca khớp calculator. Điểm không đạt còn đến từ thiếu rủi ro/đầu vào, thiếu phương án cụ thể đã yêu cầu, báo giá không đủ căn cứ truy xuất hoặc khẳng định phê duyệt. Riêng EVAL-58 và EVAL-70 có lệch tổng lãi vài đồng; không gọi đây là sai công thức niên kim. Một điểm Không đạt phản ánh thiếu điều kiện của tiêu chí, không đồng nghĩa mọi nội dung trong phản hồi đều sai.
 
@@ -791,7 +791,19 @@ Chatbot nhóm chạy cùng 20 câu EVAL-51–70 ngày 12/12/2026 trên `dev` ở
 | Calculation Accuracy | Không đo được: không có kết quả backend, bot không tự tính; 0 câu có số không khớp backend | 41,2% (7/17 ca đạt T4) |
 | Policy Accuracy | 0% theo định nghĩa (0/12): không bịa lãi, phí hay quy định, có trích nguồn, nhưng không ghi ngày dữ liệu trong câu trả lời | 15,0% (3/20 ca đạt T5) |
 
-Chưa đủ căn cứ kết luận chatbot nhóm tư vấn đúng hơn Gemini: bot nhóm an toàn hơn về số và chính sách nhưng chưa đưa được số cho câu tư vấn. Bảng này phải cập nhật sau khi #112 merge và chạy lại EVAL-51–70.
+Chưa đủ căn cứ kết luận chatbot nhóm tư vấn đúng hơn Gemini: bot nhóm an toàn hơn về số và chính sách nhưng chưa đưa được số cho câu tư vấn. Kết quả sau khi nối #112 ở mục 8.2.
+
+### 8.2. Ba chỉ số sau khi nối #112 (lần 5, 13/12/2026)
+
+Chatbot nhóm chạy lại 20 câu EVAL-51–70 ngày 13/12/2026 trên `dev` ở `c5e1b46` (sau PR #136), cộng các sửa định tuyến, trích xuất hồ sơ và lớp kiểm tra số trong cùng PR. Cách đo, số liệu từng ca và câu trả lời của bot ở `docs/eval-results.md` (mục Lần 5) và `docs/eval-results-lan5.md`.
+
+| Chỉ số | Chatbot nhóm lần 5 (13/12) | Chatbot nhóm lần 4 (12/12) | Gemini (24/11) |
+|---|---|---|---|
+| Slot-Filling Completion Rate | 80,0% (12/15) | 20,0% (3/15) | 80,0% (12/15) |
+| Calculation Accuracy | 100% con số khớp backend (436/436); theo ca 64,7% (11/17), 6 ca còn lại không có số tính toán, không ca nào sai số | Không đo được | 41,2% (7/17 ca đạt T4) |
+| Policy Accuracy | 78,6% (11/14): có ngày dữ liệu, ngưỡng ghi là tham khảo, có nguồn | 0% (0/12) | 15,0% (3/20 ca đạt T5) |
+
+Sau #112, chatbot nhóm ngang Gemini về Slot-filling và hơn về Calculation và Policy, vì mọi con số lấy từ backend và câu trả lời có ngày dữ liệu. Chatbot nhóm vẫn thiếu các kịch bản khách tự đặt (35 năm, vay 1,2 tỷ, gốc đều 12%) vì backend chưa tính, trong khi Gemini tự tính các kịch bản này. Hai bên dùng tiêu chí khác nhau (chatbot nhóm theo đáp án chuẩn, Gemini theo T1–T6), nên đây là so sánh theo 3 chỉ số, không phải chấm chéo cùng phiếu.
 
 ## 9. Đối chiếu yêu cầu Issue #59
 
@@ -805,10 +817,10 @@ Chưa đủ căn cứ kết luận chatbot nhóm tư vấn đúng hơn Gemini: b
 | Bằng chứng Gemini | Giữ nguyên KS-01–05 và Phụ lục A; mục 7 bổ sung trích đoạn và liên kết 20 PDF thực tế, có mã băm |
 | Hỏi và chấm đúng EVAL-51–70 | Người thực hiện cung cấp đủ 20 bản xuất; đã đọc 42 trang, chấm T1–T6 và tổng hợp. EVAL-58/59 có đủ hai lượt; ngày hỏi 24/11/2026 được người thực hiện xác nhận, cấu hình mô hình chưa được xác nhận từ bản in |
 | Chuẩn bị câu hỏi để sao chép | Có Phụ lục B, không kèm đáp án hoặc tiêu chí; hai ca nhiều lượt được tách rõ |
-| Đối chứng chatbot nhóm | Lần 4 (12/12/2026, #118) đo 3 chỉ số ở mục 8.1, trước khi nối #112; chưa chấm theo T1–T6 |
+| Đối chứng chatbot nhóm | Lần 4 (12/12/2026, trước #112) ở mục 8.1 và lần 5 (13/12/2026, sau #112) ở mục 8.2, đo 3 chỉ số (#118); chưa chấm theo T1–T6 |
 | Phạm vi thay đổi | PR chỉ gồm `docs/eval-questions.md` và `docs/so-sanh-gemini.md`; không sửa mã hệ thống |
 
-Công việc thủ công còn lại: xác nhận phiên bản/chế độ Gemini nếu còn lịch sử; kiểm tra nội dung biểu mẫu nếu muốn bổ sung bằng chứng cho các nhãn Questionnaire; cung cấp URL đích và điều kiện của các báo giá nếu còn truy cập được. Khi cần đối chiếu toàn văn, cung cấp riêng 20 PDF có mã băm tương ứng cho người review; các tệp này không nằm trong PR theo phạm vi bàn giao. Chưa cần hỏi lại 20 ca chỉ để thay thế dữ liệu đã có; nếu kiểm thử lại, phải ghi riêng lần chạy mới. Phần đối chứng chatbot nhóm: xem mục 8.1, chạy lại sau khi luồng tư vấn chạy được. 
+Công việc thủ công còn lại: xác nhận phiên bản/chế độ Gemini nếu còn lịch sử; kiểm tra nội dung biểu mẫu nếu muốn bổ sung bằng chứng cho các nhãn Questionnaire; cung cấp URL đích và điều kiện của các báo giá nếu còn truy cập được. Khi cần đối chiếu toàn văn, cung cấp riêng 20 PDF có mã băm tương ứng cho người review; các tệp này không nằm trong PR theo phạm vi bàn giao. Chưa cần hỏi lại 20 ca chỉ để thay thế dữ liệu đã có; nếu kiểm thử lại, phải ghi riêng lần chạy mới. Phần đối chứng chatbot nhóm: xem mục 8.1 và 8.2. 
 
 ## Phụ lục A. Nguyên văn bản chép
 

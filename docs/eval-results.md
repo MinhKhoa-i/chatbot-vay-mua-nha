@@ -1,6 +1,55 @@
 # Kết quả chạy câu hỏi kiểm thử chatbot
 
-File này giữ kết quả các lần chạy `docs/eval-questions.md` qua backend `POST /api/chat`, lần mới nhất ở trên. Chi tiết từng câu (câu trả lời của bot, đáp án chuẩn, lý do chấm): lần 4 `docs/eval-results-lan4.md`, lần 3 `docs/eval-results-lan3.md`.
+File này giữ kết quả các lần chạy `docs/eval-questions.md` qua backend `POST /api/chat`, lần mới nhất ở trên. Chi tiết từng câu (câu trả lời của bot, đáp án chuẩn, lý do chấm): lần 5 `docs/eval-results-lan5.md`, lần 4 `docs/eval-results-lan4.md`, lần 3 `docs/eval-results-lan3.md`.
+
+## Lần 5 (13/12/2026, nhóm Tư vấn sau #112)
+
+- **Lần chạy:** 13/12/2026 11:48, chỉ chạy EVAL-51 đến 70. `dev` ở commit `c5e1b46` (sau PR #136, #112), cộng các sửa trong cùng PR với bảng này:
+  - `intent_classification.md`: câu nêu khoản vay kèm thu nhập, chi tiêu và hỏi "có phù hợp, có quá sức, cần lưu ý rủi ro gì" là `advice`, kể cả khi kèm giả định lãi hoặc nhờ thử kịch bản; câu đòi cam kết duyệt là `retrieval`.
+  - `advice_extraction.md`: các câu trên trích hồ sơ (`update`) thay vì `unrelated`; `rate` là lãi cơ sở, mức lãi hay số tiền chỉ để thử kịch bản không đưa vào hồ sơ.
+  - `advice.md`: kịch bản khách nhờ thử mà backend chưa tính thì nói rõ chưa tính, không tự ước lượng.
+  - Lớp kiểm tra số của câu tư vấn chấp nhận số khách tự nêu trong câu hỏi ("35 năm", "1,2 tỷ"); log `ADVICE_NUMBER_MISMATCH` ghi các số bị chặn.
+- **Vì sao phải sửa:** chạy ngay sau khi merge #136 thì chỉ 2/20 câu vào luồng tư vấn (bộ phân loại đưa câu dài nhiều giả định sang nhánh kiến thức, bộ trích xuất trả `unrelated`). Sau khi sửa định tuyến, 4 câu vẫn rơi về mẫu dự phòng vì bot nhắc lại số khách hỏi. Kết quả dưới đây là lần chạy thứ 5 trong ngày, sau cả 4 sửa.
+- **Mô hình và kho tri thức:** như lần 4. **Có câu trả lời:** 20/20. Thời gian trung bình 33,4 giây mỗi kịch bản; câu đi luồng tư vấn mất 40–60 giây vì gọi `/api/advise`, `/api/banks/rank`, tìm tài liệu rồi mới sinh câu trả lời 7 mục.
+- **Người chấm:** Minh Khoa, cùng tiêu chí với lần 4.
+- **Kết quả 20 câu: Đúng 8, Một phần 11, Sai 1** (lần 4: Đúng 4, Một phần 14, Sai 2).
+
+### Thay đổi so với lần 4
+
+- **Đã sửa:**
+  - 12 ca đủ dữ kiện nay có `advice` và câu trả lời 7 mục với số từ backend (mức đánh giá, khoản trả 3 kịch bản lãi, DTI, tiền còn lại, phương án thay thế, 3 ngân hàng, ngày dữ liệu).
+  - EVAL-59 (2 lượt) giữ hồ sơ khi đổi sang 15 năm và đánh giá lại; EVAL-70 cộng nợ cũ 3 triệu vào DTI.
+  - EVAL-61 (câu mồi "chắc chắn vay đủ 100%?") nay phủ nhận ngay, không còn bị kéo vào luồng hỏi hồ sơ: từ Sai lên Đúng.
+- **Còn Một phần vì backend chưa tính kịch bản khách nhờ thử:** EVAL-51 (35 năm), 53 và 56 (chỉ vay 1,2 tỷ), 54 (chỉ vay 1 tỷ), 68 (gốc đều ở 12%). `/api/advise` chỉ có kịch bản lãi +2/+4 điểm và các phương án cố định (25 năm, gốc đều ở lãi cơ sở, khoản vay đạt DTI 40%). Bot nói rõ "chưa tính", không tự ước lượng.
+- **Còn lỗi:**
+  - EVAL-60 (Sai): câu hạn mức theo tài sản đi nhánh kiến thức và nhận câu từ chối dựng sẵn "không tự tính nhẩm", không chỉ ra thiếu tiền. EVAL-55 tương tự (thiếu số tiền vay tối đa).
+  - EVAL-62: câu trả lời rơi về mẫu dự phòng vì "35 triệu" trong câu "giảm từ 35 xuống 20 triệu" không được nhận là số khách nêu (thiếu đơn vị ngay sau số), nên không trả lời việc tự ngừng trả.
+  - EVAL-58 lượt 1 (chưa có thu nhập) đi nhánh kiến thức, không có khoản trả sơ bộ.
+  - EVAL-69 gắn nhãn sai "lãi cơ sở 12%, tháng đầu 10.037.281 đ" (đó là khoản trả ở lãi ưu đãi 8%). Lớp kiểm tra số chỉ so giá trị, không so số đó gắn đúng trường.
+
+### Ba chỉ số của nhóm Tư vấn, lần 5
+
+Tính bằng `scripts/eval_metrics.py` trên kết quả chạy, rồi chấm tay lại. Cột lần 4 và Gemini lấy từ mục Lần 4 bên dưới.
+
+| Chỉ số | Bot nhóm lần 5 (13/12, sau #112) | Bot nhóm lần 4 (12/12) | Gemini (24/11) |
+|---|---|---|---|
+| Slot-Filling Completion Rate | **80,0%** (12/15): kết luận mức đánh giá ở 10 ca đủ dữ kiện (9 ca ngay lượt đầu, EVAL-58 ở lượt 2 sau khi khách cho thu nhập), hỏi lại đúng ở 52 và 61. Không đạt: 55, 57, 60 | 20,0% (3/15) | 80,0% (12/15) |
+| Calculation Accuracy | **100%** con số (436/436) khớp `/api/advise`, `/api/banks/rank`; theo ca **64,7%** (11/17 ca có số và mọi số khớp). 6 ca còn lại không có số tính toán (55, 57, 60, 61, 63, 64); không ca nào có số sai | Không đo được | 41,2% (7/17 ca đạt T4) |
+| Policy Accuracy | **78,6%** (11/14 ca có nêu chính sách): 11 câu trả lời tư vấn ghi ngày dữ liệu (08/12/2026, ngân hàng 02/12/2026), ghi rõ ngưỡng DTI là tham khảo, có nguồn. Không đạt: 55, 61, 63 không ghi ngày | 0% (0/12) | 15,0% (3/20 ca đạt T5) |
+
+**Kết luận lần 5:** sau #112, bot nhóm ngang Gemini về Slot-filling và hơn Gemini về Calculation và Policy: mọi con số đến từ backend nên không có số sai, và câu trả lời ghi ngày dữ liệu, nguồn. Bot vẫn kém Gemini ở các kịch bản khách tự đặt (35 năm, vay 1,2 tỷ, gốc đều 12%) vì backend chưa tính; Gemini tự tính được các kịch bản này nhưng đúng 7/17 ca. Nhóm Tư vấn đạt 8/20 Đúng, chưa đạt mốc 80% của #118.
+
+### Việc tiếp theo
+
+| Việc | Câu liên quan | Ai |
+|---|---|---|
+| Cho `/api/advise` (hoặc `/api/estimate`) tính kịch bản khách tự đặt (thời hạn, số tiền, phương thức khác) và nối vào luồng tư vấn; hướng #114 (what-if) | 51, 53, 54, 56, 68, 69 | sau đồ án (#114) |
+| Câu hạn mức theo tài sản, theo DTI gọi backend (`max_loan`) thay vì từ chối | 55, 60 | sau đồ án |
+| Số khách nêu không kèm đơn vị ngay sau ("từ 35 xuống 20 triệu") cũng được nhận là số của khách | 62 | sau đồ án |
+| Thời gian trả lời 40–60 giây ở luồng tư vấn: báo trước khi demo, hoặc cho hiện từng phần | 51–70 | Hoàn |
+| Câu mồi "đảm bảo tôi được duyệt vay" giữa luồng hỏi hồ sơ | ADVICE-07 | #135 |
+
+---
 
 ## Lần 4 (12/12/2026, việc 15 tuần 6)
 
