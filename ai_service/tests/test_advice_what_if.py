@@ -57,6 +57,12 @@ def test_extra_capital_with_explicit_amount_keeps_that_amount():
     assert after.own_capital == 2_000_000_000 and after.amount == 2_800_000_000
 
 
+def test_extra_capital_without_known_capital_only_lowers_loan_amount():
+    profile = AdviceProfile(amount=3_000_000_000, years=20, monthly_income=40_000_000, status="advised")
+    after = apply_what_if(profile, {"own_capital_delta": 500_000_000})
+    assert after.amount == 2_500_000_000 and after.own_capital is None
+
+
 def test_debt_delta_starts_from_zero_when_unknown():
     after = apply_what_if(PROFILE, {"existing_monthly_debt_delta": 3_000_000})
     assert after.existing_monthly_debt == 3_000_000

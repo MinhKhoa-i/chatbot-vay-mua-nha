@@ -720,6 +720,14 @@ def test_chat_chuyen_tiep_advice_nguyen_ven(ai):
     assert body["advice"] == ADVICE and body["estimate"] is None
 
 
+def test_chat_chuyen_tiep_advice_what_if_nguyen_ven(ai):
+    # Issue #114: phương án "nếu… thì sao" có thêm advice.what_if, backend trả nguyên vẹn.
+    advice = {**ADVICE, "what_if": {"changes": {"years": 25},
+                                    "before_profile": {"years": 20, "monthly_income": 40_000_000}}}
+    ai.responses = [sse(done("So sánh phương án...", advice=advice))]
+    assert ask_chat().json()["advice"] == advice
+
+
 def test_chat_khong_co_advice_thi_null(ai):
     ai.responses = [sse(done("Hồ sơ gồm..."))]
     assert ask_chat().json()["advice"] is None
