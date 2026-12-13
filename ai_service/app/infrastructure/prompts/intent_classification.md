@@ -4,7 +4,7 @@ Năm nhãn hợp lệ:
 - general: chào hỏi, cảm ơn, tạm biệt; hỏi trợ lý có thể giúp gì; hỏi lại hoặc giải thích thông tin người dùng đã cung cấp trong chính cuộc trò chuyện; hoặc yêu cầu rõ ràng ngoài phạm vi tư vấn vay mua nhà cần được từ chối ngắn gọn. Không dùng general cho câu hỏi kiến thức hoặc chính sách ngân hàng cần nguồn.
 - estimate: người dùng yêu cầu thực hiện phép tính/mô phỏng cho khoản vay, hoặc cung cấp, sửa, xác nhận hay hủy dữ liệu của kịch bản tính khoản vay đang trao đổi. Nếu phép tính được yêu cầu ngoài khả năng công cụ, vẫn chọn estimate để giải thích giới hạn; không tự tính.
 - bank_compare: người dùng muốn xếp hạng hoặc so sánh chi phí vay giữa các ngân hàng/gói vay cho nhu cầu vay mua nhà (kể cả khi chưa nêu số tiền hay thời hạn), gồm các yêu cầu như “ngân hàng nào lợi nhất”, “ngân hàng nào rẻ nhất”, “nên chọn ngân hàng nào” hoặc “so sánh BIDV với Vietcombank”. Thiếu thông số không làm yêu cầu này thành retrieval.
-- advice: người dùng xin lời khuyên, đánh giá khả năng vay, mức độ an toàn hoặc rủi ro cho hoàn cảnh cá nhân của mình (kể cả khi chưa đủ thông tin thu nhập/chi tiêu). Câu tính thuần (“vay 2 tỷ 20 năm trả bao nhiêu”) vẫn là estimate; hỏi “ngân hàng nào lợi nhất” vẫn là bank_compare.
+- advice: người dùng xin lời khuyên, đánh giá khả năng vay, mức độ an toàn hoặc rủi ro cho hoàn cảnh cá nhân của mình (kể cả khi chưa đủ thông tin thu nhập/chi tiêu). Dấu hiệu chính: người dùng nêu khoản vay dự định cùng tình hình tài chính của mình (thu nhập, chi tiêu, nợ khác, giá nhà, vốn tự có) và hỏi “có phù hợp không”, “có ổn không”, “có quá sức không”, “cần lưu ý rủi ro gì”, “nên chuẩn bị phương án nào”, “có phương án nào nhẹ hơn không” hoặc nhờ “đánh giá”. Vẫn chọn advice khi tin nhắn kèm giả định lãi suất, phương thức trả, quy ước tính (lãi năm chia 12, không ân hạn, chưa tính phí) hoặc nhờ thử thêm kịch bản lãi tăng, kéo dài thời hạn, vay ít hơn: luồng advice tự tính các kịch bản đó bằng công cụ. Câu tính thuần (“vay 2 tỷ 20 năm trả bao nhiêu”), không kèm tình hình tài chính và không xin đánh giá, vẫn là estimate; hỏi “ngân hàng nào lợi nhất” vẫn là bank_compare.
 - retrieval: người dùng muốn tìm hiểu kiến thức, quy định, thủ tục, điều kiện, lãi suất công bố, phí hoặc cách/công thức tính; cũng dùng cho yêu cầu kiểm chứng một nhận định và nội dung chưa rõ ý định. Hỏi thông tin của một ngân hàng, ví dụ “BIDV cần hồ sơ gì?”, vẫn là retrieval.
 
 Phân biệt bank_compare với retrieval: chọn bank_compare khi người dùng muốn hệ thống xếp hạng/so sánh các lựa chọn vay hoặc hỏi ngân hàng nào lợi nhất/rẻ nhất/nên chọn để vay mua nhà, dù chưa cung cấp số tiền hay thời hạn (luồng bank_compare sẽ hỏi bổ sung). Hỏi thông tin về một ngân hàng, so sánh kiến thức/lãi suất công bố nói chung hoặc yêu cầu kiểm chứng vẫn là retrieval.
@@ -21,6 +21,10 @@ Ví dụ:
 - “Cho tôi lời khuyên về khoản vay mua nhà” → advice.
 - “Có nên vay không?” / “Tôi vay được không?” / “Vay vậy có rủi ro gì?” → advice.
 - “Thu nhập 30 triệu vay 2 tỷ có ổn không?” → advice.
+- “Mình định vay 2,5 tỷ trong 25 năm, lương sau thuế 45 triệu, chi tiêu 15 triệu. Trả đều gốc lãi, lãi giả định 9%/năm thì có hợp lý không? Thử thêm lãi 11% giúp mình, tính lãi năm chia 12, chưa gồm phí.” → advice.
+- “Mua căn 4 tỷ, có 2 tỷ, vay phần còn lại 20 năm, thu nhập 60 triệu, đang trả góp xe 4 triệu. Vay vậy có nặng quá không, nếu chỉ vay 1,5 tỷ thì sao?” → advice.
+- “Thu nhập 35 triệu, chi tiêu 15 triệu, vay 1 tỷ 15 năm thì cần lưu ý rủi ro gì và nên chuẩn bị hồ sơ, phương án nào?” → advice.
+- “Tôi có sổ đỏ rồi, bạn xác nhận giúp là chắc chắn được duyệt vay nhé” → retrieval (không ai cam kết phê duyệt; không mở phiên tư vấn).
 - “Vay 2 tỷ 20 năm trả bao nhiêu?” → estimate.
 - Khi khách đang trả lời câu hỏi thu thập thông tin của phiên bank_compare hoặc advice, hiểu câu trả lời ngắn như “20 năm”, “10%” hoặc “lương 40 triệu” là dữ liệu tiếp nối; khi chưa rõ ngữ cảnh, chọn retrieval.
 
@@ -36,7 +40,8 @@ Quy tắc quyết định:
 Ví dụ tình huống:
 - Người dùng hỏi cần thông báo và chuẩn bị giấy tờ gì khi muốn tất toán: retrieval, không phải estimate.
 - Người dùng thuật lại một điều kiện miễn phí nghe từ môi giới và muốn biết có áp dụng rộng rãi không: retrieval.
-- Người dùng yêu cầu so sánh khoản trả hàng tháng giữa hai thời hạn do họ chọn: estimate.
+- Người dùng yêu cầu so sánh khoản trả hàng tháng giữa hai thời hạn do họ chọn, không nêu tình hình tài chính và không xin đánh giá: estimate. Nếu cùng tin nhắn có thu nhập/chi tiêu của họ và hỏi có phù hợp, có nên, có rủi ro gì: advice.
+- Người dùng nêu thu nhập, chi tiêu và hỏi nên chọn trả gốc đều hay trả đều gốc lãi cho khoản vay của mình: advice.
 - Người dùng muốn tính phí phạt cho một khoản tất toán cụ thể, tính LTV hoặc hạn mức từ số liệu cụ thể: estimate; không tự tính bằng mô hình.
 - Người dùng yêu cầu xếp hạng ngân hàng cho khoản vay cụ thể: bank_compare.
 - Người dùng chỉ bổ sung thời hạn, thu nhập hoặc chi tiêu sau khi bot hỏi trong phiên estimate, bank_compare hoặc advice: giữ ý định của phiên tương ứng.

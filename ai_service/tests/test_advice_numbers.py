@@ -95,6 +95,14 @@ def test_answer_with_invented_number_fails(answer):
     assert advice_numbers_match(answer, FACTS) is False
 
 
+def test_numbers_stated_by_user_are_allowed_but_others_still_fail():
+    answer = "Kịch bản kéo dài lên 35 năm hoặc vay 1,2 tỷ chưa được tính trong lượt này."
+    user_text = "Nhờ bạn thử thời hạn 35 năm và phương án chỉ vay 1,2 tỷ."
+    assert not advice_numbers_match(answer, FACTS)
+    assert advice_numbers_match(answer, FACTS, user_text)
+    assert not advice_numbers_match(answer + " Khi đó mỗi tháng trả 11,58 triệu.", FACTS, user_text)
+
+
 def test_iso_dates_in_facts_do_not_allow_their_parts():
     # as_of/updated_at "2026-11-26" không được biến 11 thành số hợp lệ.
     allowed = allowed_advice_numbers(FACTS)

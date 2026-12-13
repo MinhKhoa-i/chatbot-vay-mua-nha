@@ -211,6 +211,24 @@ def test_prompts_distinguish_prepayment_knowledge_from_calculation_requests():
     assert "Không dùng unsupported chỉ vì câu hỏi kiến thức có nhắc các chủ đề này" in estimate_prompt
 
 
+def test_prompt_routes_personal_finance_assessment_with_scenarios_to_advice():
+    intent_prompt = get_prompt_catalog().get("intent_classification")
+    # Câu hỏi kèm thu nhập/chi tiêu và xin đánh giá phải vào advice dù có giả định lãi hay nhờ thử kịch bản (eval lần 5).
+    for signal in ("có phù hợp không", "có quá sức không", "cần lưu ý rủi ro gì", "có phương án nào nhẹ hơn không"):
+        assert signal in intent_prompt
+    assert "Vẫn chọn advice khi tin nhắn kèm giả định lãi suất" in intent_prompt
+    assert "không kèm tình hình tài chính và không xin đánh giá, vẫn là estimate" in intent_prompt
+    assert "hỏi nên chọn trả gốc đều hay trả đều gốc lãi cho khoản vay của mình: advice" in intent_prompt
+    assert intent_prompt.count("” → advice.") >= 6
+    assert "chắc chắn được duyệt vay nhé” → retrieval" in intent_prompt
+
+    extract_prompt = get_prompt_catalog().get("advice_extraction")
+    assert "kể cả khi tin nhắn còn nhờ thử thêm kịch bản" in extract_prompt
+    assert "`rate` là mức lãi cơ sở khách nêu đầu tiên" in extract_prompt
+    assert "không kèm tình hình tài chính và không xin đánh giá (`estimate`" in extract_prompt
+    assert "cam kết được phê duyệt vay" in extract_prompt
+
+
 @pytest.mark.parametrize("error", [IntentClassificationError(), TimeoutError()])
 async def test_classifier_failure_never_retrieves_generates_or_commits(error):
     class FailingClassifier:

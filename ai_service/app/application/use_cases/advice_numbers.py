@@ -81,14 +81,15 @@ def allowed_advice_numbers(facts: dict) -> set[Decimal]:
     return allowed
 
 
-def advice_numbers_match(answer: str, facts: dict) -> bool:
+def advice_numbers_match(answer: str, facts: dict, user_text: str = "") -> bool:
     """Mọi số có đơn vị tiền, %, tháng, năm (hoặc số tiền có dấu phân cách) phải nằm trong facts.
 
     shortcut: chỉ kiểm tra giá trị số, không kiểm tra số đó gắn đúng trường; số thứ tự như
     "Bước 2" và "năm đầu (12 tháng)" được bỏ qua như retrieval_numbers_match.
     """
     checked = unit_numbers(answer)
-    return not checked or checked <= allowed_advice_numbers(facts)
+    # Số người dùng tự nêu trong câu hỏi (ví dụ kịch bản "35 năm" chưa được tính) không phải số bịa.
+    return not checked or checked <= allowed_advice_numbers(facts) | unit_numbers(user_text)
 
 
 def _payment_line(scenario: dict) -> str:
