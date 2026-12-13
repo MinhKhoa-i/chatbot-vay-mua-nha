@@ -19,6 +19,35 @@ from app.domain.ports.prompt_catalog import PromptCatalog, PromptName
 logger = logging.getLogger(__name__)
 _TOP_RANKED_BANKS = 3
 _ADVICE_RETRIEVAL_TERMS = "hồ sơ quy trình vay mua nhà rủi ro lời khuyên"
+_MONEY_FIELDS = (
+    "amount", "monthly_income", "monthly_expenses", "property_value", "own_capital", "existing_monthly_debt",
+)
+_MAGNITUDE_SLIPS = tuple(Decimal(10) ** k for k in (1, 2, 3, -1, -2, -3))
+
+
+def _fix_magnitude_slips(updates: dict, text: str, history: tuple[tuple[str, str], ...]) -> dict:
+    """Sửa số tiền LLM trích lệch bậc (\"15 triệu\" → 150.000) khi đúng số khách nêu lệch 10/100/1000 lần.
+
+    Chỉ sửa khi số trích ra không có trong lời khách mà số nhân/chia 10^k thì có; số khác giữ nguyên.
+    """
+    from app.application.use_cases.advice_numbers import user_numbers
+
+    stated = user_numbers(text)
+    for role, content in history:
+        if role == "user":
+            stated |= user_numbers(content)
+    fixed = dict(updates)
+    for field in _MONEY_FIELDS:
+        value = fixed.get(field)
+        if not value or Decimal(value) in stated:
+            continue
+        for factor in _MAGNITUDE_SLIPS:
+            candidate = Decimal(value) * factor
+            if candidate in stated and candidate == candidate.to_integral_value():
+                logger.warning("ADVICE_MONEY_MAGNITUDE_FIXED field=%s", field)
+                fixed[field] = int(candidate)
+                break
+    return fixed
 
 ADVICE_FIELD_LABELS = {
     "amount": "số tiền dự định vay (VND)",
@@ -127,11 +156,19 @@ class AdviseUseCase:
             except ValueError:
                 updated = replace(profile, status="collecting")
         else:
-            updated = profile.updated(extraction.updates)
+            updated = profile.updated(_fix_magnitude_slips(extraction.updates, text, history))
+        derived_amount = (
+            updated.amount is None and updated.property_value is not None and updated.own_capital is not None
+            and updated.property_value > updated.own_capital
+        )
+        if derived_amount:
+            # Khách nói "vay phần còn lại": code lấy giá nhà trừ vốn tự có, không để LLM tự trừ.
+            updated = replace(updated, amount=updated.property_value - updated.own_capital)
         if not updated.ready:
             return AdviceTurn(render_advice_questions(updated.next_questions(), self._prompts), updated)
 
         advice_result, rank_result = await self._advise_and_rank(updated)
+        requested = await self._requested_scenarios(updated, extraction.scenarios)
 
         bank_codes = tuple(bank.id for bank in rank_result.ranked) if rank_result is not None else ()
         grounded = await self._retrieve(text, advice_result.reasons, bank_codes)
@@ -148,6 +185,10 @@ class AdviseUseCase:
         if rank_result is not None:
             facts["banks_updated_at"] = rank_result.updated_at
             facts["banks_is_sample"] = rank_result.is_sample
+        if requested:
+            facts["kich_ban_khach_hoi"] = requested
+        if derived_amount:
+            facts["so_tien_vay_suy_ra"] = "giá nhà trừ vốn tự có (khách chưa nêu số tiền vay)"
         if grounded.prompt_context:
             facts["sources"] = [block for block in grounded.prompt_context.split("\n\n") if block.strip()]
 
@@ -170,6 +211,54 @@ class AdviseUseCase:
         echoed_rate = advice_result.payload.get("input", {}).get("rate")
         assumed_rate = None if echoed_rate is None else Decimal(str(echoed_rate))
         return advice_result, await self._call_rank(self._build_rank_request(profile, assumed_rate))
+
+    async def _requested_scenarios(self, profile: AdviceProfile, scenarios: tuple) -> list[dict[str, Any]]:
+        """Tính các kịch bản khách nhờ thử trong cùng câu ("lãi 12%", "35 năm", "chỉ vay 1,2 tỷ") bằng /api/advise.
+
+        Kịch bản làm hồ sơ không hợp lệ hoặc backend lỗi thì bỏ qua; LLM chỉ được dùng số trong kết quả này.
+        """
+        from app.application.use_cases.advice_what_if import apply_what_if
+
+        candidates = []
+        for changes in scenarios:
+            try:
+                candidates.append((changes, apply_what_if(profile, changes)))
+            except ValueError:
+                logger.info("ADVICE_SCENARIO_INVALID")
+        if not candidates:
+            return []
+        results = await asyncio.gather(
+            *(self._call_advise(self._build_advice_input(candidate)) for _, candidate in candidates),
+            return_exceptions=True,
+        )
+        summaries = []
+        for (changes, candidate), result in zip(candidates, results):
+            if isinstance(result, BaseException):
+                logger.warning("ADVICE_SCENARIO_UNAVAILABLE")
+                continue
+            payload = result.payload
+            base = (payload.get("rate_scenarios") or [{}])[0]
+            summaries.append({
+                "thay_doi": {k: float(v) if isinstance(v, Decimal) else v for k, v in changes.items()},
+                "input": {key: payload.get("input", {}).get(key) for key in (
+                    "amount", "years", "method", "rate", "promo_rate", "promo_duration_months",
+                    "monthly_income", "existing_monthly_debt",
+                )},
+                "rating": payload.get("rating"),
+                "first_payment": base.get("first_payment"),
+                "max_payment": base.get("max_payment"),
+                "max_payment_month": base.get("max_payment_month"),
+                "total_interest": base.get("total_interest"),
+                "dti_percent": base.get("dti_percent"),
+                "residual_monthly": payload.get("residual_monthly"),
+                "ltv_percent": payload.get("ltv_percent"),
+                # Phương án thay thế tính ở đúng kịch bản này, ví dụ trả gốc đều ở lãi 12%.
+                "phuong_an_thay_the": [
+                    alt for alt in payload.get("alternatives") or []
+                    if alt.get("code") in ("tra_goc_deu", "keo_dai_thoi_han")
+                ],
+            })
+        return summaries
 
     async def _what_if(self, profile: AdviceProfile, changes: dict) -> AdviceTurn:
         """So sánh trước / sau trên bản sao hồ sơ; hồ sơ gốc chỉ ghi nhớ thay đổi đang chờ chốt."""

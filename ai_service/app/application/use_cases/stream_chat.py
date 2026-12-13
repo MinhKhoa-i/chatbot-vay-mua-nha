@@ -12,6 +12,7 @@ from app.application.use_cases.advice_numbers import (
     advice_numbers_match,
     allowed_advice_numbers,
     render_advice_fallback,
+    user_numbers,
 )
 from app.application.use_cases.advise_loan import AdviseUseCase
 from app.application.use_cases.bank_compare_numbers import (
@@ -275,7 +276,7 @@ class StreamChatUseCase:
                 used_fallback = False
                 if not advice_numbers_match(answer, advice_turn.facts, request.text):
                     extra = sorted(
-                        unit_numbers(answer) - allowed_advice_numbers(advice_turn.facts) - unit_numbers(request.text)
+                        unit_numbers(answer) - allowed_advice_numbers(advice_turn.facts) - user_numbers(request.text)
                     )
                     logger.warning("ADVICE_NUMBER_MISMATCH extra=%s", [str(n) for n in extra[:10]])
                     answer = render_advice_fallback(advice_turn.facts, self._prompts)

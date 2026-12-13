@@ -775,7 +775,7 @@ Tôi mua nhà 3 tỷ đồng, có 1,5 tỷ và dự định vay 1,5 tỷ trong 2
 | T5 | 20 | 20 | 3 | 15.0% | |
 | T6 | 20 | 20 | 9 | 45.0% | |
 
-Đã chấm đủ 20 ca dựa trên các PDF được cung cấp; tiêu chí không áp dụng không tính vào mẫu số. EVAL-67 đạt cả hai tiêu chí áp dụng T5–T6; tổng số ca đạt toàn bộ tiêu chí áp dụng là **1/20**. Cột chatbot nhóm chưa chấm theo T1–T6; kết quả đối chứng đo bằng 3 chỉ số ở mục 8.1 (lần 4) và 8.2 (lần 5).
+Đã chấm đủ 20 ca dựa trên các PDF được cung cấp; tiêu chí không áp dụng không tính vào mẫu số. EVAL-67 đạt cả hai tiêu chí áp dụng T5–T6; tổng số ca đạt toàn bộ tiêu chí áp dụng là **1/20**. Cột chatbot nhóm chưa chấm theo T1–T6; kết quả đối chứng đo bằng 3 chỉ số ở mục 8.1 (lần 4), 8.2 (lần 5) và 8.3 (lần 6).
 
 Các khoản trả chính trong nhiều ca khớp calculator. Điểm không đạt còn đến từ thiếu rủi ro/đầu vào, thiếu phương án cụ thể đã yêu cầu, báo giá không đủ căn cứ truy xuất hoặc khẳng định phê duyệt. Riêng EVAL-58 và EVAL-70 có lệch tổng lãi vài đồng; không gọi đây là sai công thức niên kim. Một điểm Không đạt phản ánh thiếu điều kiện của tiêu chí, không đồng nghĩa mọi nội dung trong phản hồi đều sai.
 
@@ -805,6 +805,19 @@ Chatbot nhóm chạy lại 20 câu EVAL-51–70 ngày 13/12/2026 trên `dev` ở
 
 Sau #112, chatbot nhóm ngang Gemini về Slot-filling và hơn về Calculation và Policy, vì mọi con số lấy từ backend và câu trả lời có ngày dữ liệu. Chatbot nhóm vẫn thiếu các kịch bản khách tự đặt (35 năm, vay 1,2 tỷ, gốc đều 12%) vì backend chưa tính, trong khi Gemini tự tính các kịch bản này. Hai bên dùng tiêu chí khác nhau (chatbot nhóm theo đáp án chuẩn, Gemini theo T1–T6), nên đây là so sánh theo 3 chỉ số, không phải chấm chéo cùng phiếu.
 
+### 8.3. Ba chỉ số khi tính được kịch bản khách nhờ thử (lần 6, 13/12/2026)
+
+Chatbot nhóm chạy lại cả 74 câu ngày 13/12/2026 trên nhánh nối "nếu… thì sao" (#114, commit `06cf533`). Cùng PR có thêm: tính kịch bản khách nhờ thử ngay trong câu hỏi bằng `/api/advise`, suy số tiền vay từ giá nhà trừ vốn tự có, sửa số tiền trích lệch bậc. Cách đo và số liệu từng ca ở `docs/eval-results.md` (mục Lần 6) và `docs/eval-results-lan6.md`.
+
+| Chỉ số | Chatbot nhóm lần 6 (13/12) | Chatbot nhóm lần 5 (13/12) | Gemini (24/11) |
+|---|---|---|---|
+| Slot-Filling Completion Rate | 80,0% (12/15) | 80,0% (12/15) | 80,0% (12/15) |
+| Calculation Accuracy | 100% con số khớp backend (464/464, trong đó 56 số của kịch bản khách hỏi được kiểm lại bằng `/api/advise`); theo ca 64,7% (11/17), không ca nào sai số | 100% (436/436); theo ca 64,7% | 41,2% (7/17 ca đạt T4) |
+| Policy Accuracy | 78,6% (11/14) | 78,6% (11/14) | 15,0% (3/20 ca đạt T5) |
+| Số câu Đúng EVAL-51–70 (theo đáp án chuẩn) | 16/20 | 8/20 | không chấm theo cách này |
+
+Khoảng cách lần 5 với Gemini đã được thu hẹp. Lần 6, chatbot nhóm đưa được số cho các kịch bản khách tự đặt (35 năm: 171.934.485 đ/tháng; chỉ vay 1,2 tỷ: 11.580.260 đ/tháng; gốc đều ở 12%: 17.000.000 đ) và mọi số vẫn do backend tính. Gemini tự tính các kịch bản này nhưng chỉ 7/17 ca đạt T4. Như ở mục 8.2, đây là so sánh theo 3 chỉ số, không phải chấm chéo cùng phiếu T1–T6.
+
 ## 9. Đối chiếu yêu cầu Issue #59
 
 | Yêu cầu | Kết quả thực tế |
@@ -817,10 +830,10 @@ Sau #112, chatbot nhóm ngang Gemini về Slot-filling và hơn về Calculation
 | Bằng chứng Gemini | Giữ nguyên KS-01–05 và Phụ lục A; mục 7 bổ sung trích đoạn và liên kết 20 PDF thực tế, có mã băm |
 | Hỏi và chấm đúng EVAL-51–70 | Người thực hiện cung cấp đủ 20 bản xuất; đã đọc 42 trang, chấm T1–T6 và tổng hợp. EVAL-58/59 có đủ hai lượt; ngày hỏi 24/11/2026 được người thực hiện xác nhận, cấu hình mô hình chưa được xác nhận từ bản in |
 | Chuẩn bị câu hỏi để sao chép | Có Phụ lục B, không kèm đáp án hoặc tiêu chí; hai ca nhiều lượt được tách rõ |
-| Đối chứng chatbot nhóm | Lần 4 (12/12/2026, trước #112) ở mục 8.1 và lần 5 (13/12/2026, sau #112) ở mục 8.2, đo 3 chỉ số (#118); chưa chấm theo T1–T6 |
+| Đối chứng chatbot nhóm | Lần 4 (12/12/2026, trước #112) ở mục 8.1, lần 5 (13/12/2026, sau #112) ở mục 8.2 và lần 6 (13/12/2026, có kịch bản khách nhờ thử, 16/20 Đúng) ở mục 8.3, đo 3 chỉ số (#118); chưa chấm theo T1–T6 |
 | Phạm vi thay đổi | PR chỉ gồm `docs/eval-questions.md` và `docs/so-sanh-gemini.md`; không sửa mã hệ thống |
 
-Công việc thủ công còn lại: xác nhận phiên bản/chế độ Gemini nếu còn lịch sử; kiểm tra nội dung biểu mẫu nếu muốn bổ sung bằng chứng cho các nhãn Questionnaire; cung cấp URL đích và điều kiện của các báo giá nếu còn truy cập được. Khi cần đối chiếu toàn văn, cung cấp riêng 20 PDF có mã băm tương ứng cho người review; các tệp này không nằm trong PR theo phạm vi bàn giao. Chưa cần hỏi lại 20 ca chỉ để thay thế dữ liệu đã có; nếu kiểm thử lại, phải ghi riêng lần chạy mới. Phần đối chứng chatbot nhóm: xem mục 8.1 và 8.2. 
+Công việc thủ công còn lại: xác nhận phiên bản/chế độ Gemini nếu còn lịch sử; kiểm tra nội dung biểu mẫu nếu muốn bổ sung bằng chứng cho các nhãn Questionnaire; cung cấp URL đích và điều kiện của các báo giá nếu còn truy cập được. Khi cần đối chiếu toàn văn, cung cấp riêng 20 PDF có mã băm tương ứng cho người review; các tệp này không nằm trong PR theo phạm vi bàn giao. Chưa cần hỏi lại 20 ca chỉ để thay thế dữ liệu đã có; nếu kiểm thử lại, phải ghi riêng lần chạy mới. Phần đối chứng chatbot nhóm: xem mục 8.1, 8.2 và 8.3. 
 
 ## Phụ lục A. Nguyên văn bản chép
 

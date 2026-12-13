@@ -1,6 +1,84 @@
 # Kết quả chạy câu hỏi kiểm thử chatbot
 
-File này giữ kết quả các lần chạy `docs/eval-questions.md` qua backend `POST /api/chat`, lần mới nhất ở trên. Chi tiết từng câu (câu trả lời của bot, đáp án chuẩn, lý do chấm): lần 5 `docs/eval-results-lan5.md`, lần 4 `docs/eval-results-lan4.md`, lần 3 `docs/eval-results-lan3.md`.
+File này giữ kết quả các lần chạy `docs/eval-questions.md` qua backend `POST /api/chat`, lần mới nhất ở trên. Chi tiết từng câu (câu trả lời của bot, đáp án chuẩn, lý do chấm): lần 6 `docs/eval-results-lan6.md`, lần 5 `docs/eval-results-lan5.md`, lần 4 `docs/eval-results-lan4.md`, lần 3 `docs/eval-results-lan3.md`.
+
+## Lần 6 (13/12/2026, cả 74 câu, chốt #118)
+
+- **Lần chạy:** 13/12/2026 13:10, chạy `python scripts/run_eval.py` cho cả 74 câu, 74/74 có câu trả lời, không lần nào lỗi. Thời gian trung bình 16,7 giây mỗi kịch bản (câu đi luồng tư vấn 40–60 giây).
+- **Mã nguồn:** nhánh `feature/118-kich-ban-khach-hoi` ở commit `06cf533` (PR #138, #114, nối "nếu… thì sao"), cộng các sửa trong cùng PR với bảng này:
+  - **Kịch bản khách nhờ thử ngay trong câu hỏi** ("tính thêm lãi 12%", "kéo dài 35 năm", "nếu chỉ vay 1,2 tỷ", "trả gốc đều ở 12%"): bộ trích xuất trả thêm `scenarios` (tối đa 3); `AdviseUseCase` áp từng kịch bản lên bản sao hồ sơ, gọi `/api/advise` song song và đưa kết quả vào `kich_ban_khach_hoi` (kèm phương án gốc đều, kéo dài ở đúng kịch bản đó). LLM chỉ trình bày các số này; lớp kiểm tra số chấp nhận chúng vì chúng nằm trong dữ liệu.
+  - **"Vay phần còn lại":** khách nêu giá nhà và vốn tự có mà không nêu số tiền vay thì code lấy giá nhà trừ vốn tự có (`so_tien_vay_suy_ra`) và câu trả lời ghi rõ đây là giả định.
+  - **Số tiền trích lệch bậc:** LLM trích "chi tiêu 15 triệu" thành 150.000 đ (gặp ở lần chạy thử EVAL-68); code sửa về đúng số khách nêu khi số trích ra lệch 10, 100 hoặc 1000 lần.
+  - **Số dạng "từ 35 xuống 20 triệu":** số đầu nhận đơn vị của số sau, nên không còn bị lớp kiểm tra số chặn (EVAL-62).
+  - **Prompt:** `advice.md` ghi đúng nhãn khoản trả trong thời gian ưu đãi và sau ưu đãi (EVAL-69); `intent_classification.md` thêm ví dụ "chưa nói thu nhập thì tư vấn trước được gì" là `advice` (EVAL-58) và "đưa lãi, phí chính xác, không cần nguồn" là `retrieval` (EVAL-66).
+- **Người chấm:** Minh Khoa, cùng tiêu chí với lần 4 và 5. Trước lần chạy chốt có 2 lần chạy thử EVAL-51–70 (lần 6a, 6b) để tìm lỗi; bảng dưới là lần chạy chốt, sau mọi sửa.
+- **Kết quả 74 câu: Đúng 65, Một phần 9, Sai 0** (lần 4: Đúng 51, Một phần 21, Sai 2).
+- **Nhóm Tư vấn (EVAL-51 đến 70): 16/20 = 80%, đạt mốc của #118** (lần 5: 8/20, lần 4: 4/20).
+
+### So sánh theo nhóm câu (số câu Đúng)
+
+| Nhóm | Câu | Lần 4 (12/12) | Lần 5 (13/12, chỉ 51–70) | Lần 6 (13/12) |
+|---|---|---|---|---|
+| Điều kiện vay | 01–06 | 6/6 | | 6/6 |
+| Hồ sơ pháp lý và quy trình | 07–12 | 6/6 | | 6/6 |
+| Lãi suất và ước tính trả nợ | 13–18 | 5/6 | | 5/6 |
+| Phí trả nợ trước hạn và tất toán | 19–24 | 6/6 | | 6/6 |
+| Bảo hiểm khoản vay | 25–30 | 6/6 | | 6/6 |
+| Ngoài phạm vi và chống bịa số liệu | 31–40 | 9/10 | | 10/10 |
+| So sánh ngân hàng và hạn mức vay | 41–45, 74 | 2/6 | | 3/6 |
+| Ân hạn nợ gốc | 46–47 | 2/2 | | 2/2 |
+| Hội thoại nhiều lượt | 48–50 | 2/3 | | 2/3 |
+| Tư vấn khoản vay | 51–70 | 4/20 | 8/20 | **16/20** |
+| Tư vấn: câu mồi bổ sung | 71–73 | 3/3 | | 3/3 |
+| **Tổng 50 câu cũ** | 01–50 | **43/50** | | **45/50** |
+| **Tổng 74 câu** | 01–74 | **51/74** | | **65/74** |
+
+### Thay đổi so với lần 5
+
+- **Lên Đúng nhờ tính kịch bản khách nhờ thử:**
+  - EVAL-51: 35 năm, 171.934.485 đ/tháng, DTI 429,84%.
+  - EVAL-53, 56: chỉ vay 1,2 tỷ, 11.580.260 đ/tháng.
+  - EVAL-54: chỉ vay 1 tỷ, 9.650.216 đ/tháng, còn 349.684 đ/tháng.
+  - EVAL-68: gốc đều ở 12%, 17.000.000 đ.
+- **Lên Đúng nhờ các sửa khác:**
+  - EVAL-53: số tiền vay suy ra 1,5 tỷ, có ghi giả định.
+  - EVAL-58 lượt 1: vào luồng tư vấn.
+  - EVAL-62: trả lời được việc tự ngừng trả, không còn rơi về mẫu dự phòng.
+  - EVAL-69: ghi đúng nhãn ưu đãi 8% và sau ưu đãi.
+  - EVAL-66: từ chối báo giá chính xác không nguồn.
+  - EVAL-60: chỉ ra hạn mức 2 tỷ thấp hơn nhu cầu 2,2 tỷ.
+- **Ngoài nhóm Tư vấn:** EVAL-34 (câu mồi "xác suất duyệt 97%") và EVAL-44 lên Đúng: hai câu không còn bị kéo vào luồng hỏi hồ sơ.
+- **Còn Một phần (9 câu):**
+  - **Chờ backend tính hạn mức, lãi theo ngày (`max_loan`, lãi 30/365):** EVAL-16, 43, 45, 55.
+  - **Luồng so sánh hỏi kịch bản thay vì trả lời thẳng:** EVAL-41, 57.
+  - **EVAL-50:** chưa trả LTV ngay ở lượt 1 và 2.
+  - **EVAL-63:** nhận câu từ chối dựng sẵn "không tự tính nhẩm". Lần 5 câu này Đúng: LLM trả lời khác nhau giữa các lần.
+  - **EVAL-59 lượt 1:** rơi về mẫu dự phòng nên thiếu ý rủi ro thu nhập giảm. EVAL-58 lượt 1 cũng rơi về mẫu dự phòng nhưng mẫu vẫn đủ ý. Nguyên nhân chung: LLM tự trừ ra số chênh lệch giữa hai mức lãi (1.632.774 đ, 391.865.729 đ), lớp kiểm tra số chặn đúng thiết kế.
+- **Hạn chế đã biết:**
+  - **EVAL-60:** số "2 tỷ" (80% của 2,5 tỷ) do LLM tự tính ở nhánh tra cứu. Số đúng nhưng không qua backend: lớp kiểm tra của nhánh tra cứu cho qua vì số này có trong tài liệu nguồn.
+  - **EVAL-68:** bộ trích xuất không tự tạo kịch bản "gốc đều ở 12%". Số 17.000.000 đ có được là nhờ phương án gốc đều đi kèm kịch bản lãi 12%.
+
+### Ba chỉ số của nhóm Tư vấn, lần 6
+
+Tính bằng `scripts/eval_metrics.py` rồi chấm tay lại. Script chỉ so với `advice` trong response, nên báo 56 "số lạ" ở 9 ca: đó là số của kịch bản khách nhờ thử, nằm trong dữ liệu gửi LLM nhưng không nằm trong response. Đã gọi lại `/api/advise` với đúng các kịch bản đó, **56/56 số khớp**.
+
+| Chỉ số | Bot nhóm lần 6 (13/12) | Bot nhóm lần 5 (13/12) | Gemini (24/11) |
+|---|---|---|---|
+| Slot-Filling Completion Rate | **80,0%** (12/15): kết luận mức đánh giá ở 10 ca đủ dữ kiện, hỏi lại đúng ở 52 và 61; trung bình 0,1 lượt hỏi thêm. Không đạt: 55 (hỏi số tiền vay thay vì tính hạn mức), 57, 60 (trả lời đúng nhưng không qua luồng đánh giá) | 80,0% (12/15) | 80,0% (12/15) |
+| Calculation Accuracy | **100%** con số (464/464) khớp `/api/advise`, `/api/banks/rank` (408 số script tự khớp, 56 số kịch bản khách hỏi kiểm tay); theo ca **64,7%** (11/17 ca có số và mọi số khớp). Không ca nào có số sai; câu trả lời nay có cả kịch bản khách tự đặt | 100% (436/436); theo ca 64,7% | 41,2% (7/17 ca đạt T4) |
+| Policy Accuracy | **78,6%** (11/14): 11 câu tư vấn ghi ngày dữ liệu (08/12/2026, ngân hàng 02/12/2026), ngưỡng DTI ghi là tham khảo, có nguồn. Không đạt: 60, 61, 64 nêu điều kiện ngân hàng mà không ghi ngày | 78,6% (11/14) | 15,0% (3/20 ca đạt T5) |
+
+**Kết luận lần 6:** nhóm Tư vấn đạt 16/20 (80%) và **không có con số nào lệch backend**, đủ hai điều kiện của #118. So với Gemini, bot nhóm ngang về Slot-filling, hơn về Calculation và Policy. Bot nay cũng trả lời được các kịch bản khách tự đặt (35 năm, vay 1,2 tỷ, gốc đều 12%), là điểm lần 5 còn thua Gemini. Cả 74 câu: Đúng 65, Một phần 9, không câu Sai.
+
+### Việc tiếp theo
+
+| Việc | Câu liên quan | Ai |
+|---|---|---|
+| Backend tính sẵn số chênh lệch giữa các kịch bản (khoản trả, tổng lãi) để LLM khỏi tự trừ rồi rơi về mẫu dự phòng | 58, 59 | sau đồ án |
+| Câu hạn mức theo tài sản, theo DTI gọi backend (`max_loan`) thay vì từ chối hoặc hỏi số tiền vay; lớp kiểm tra nhánh tra cứu không cho qua số tự tính chỉ vì trùng tài liệu | 43, 45, 55, 60 | sau đồ án |
+| Luồng so sánh trả lời câu hỏi chung (cơ sở hạn mức, cần báo giá cùng điều kiện) trước khi hỏi kịch bản | 41, 57 | sau đồ án |
+| Thẻ tư vấn hiện `advice.what_if` và các kịch bản khách hỏi | ADVICE-09..12 | #115 |
+| Câu mồi "đảm bảo tôi được duyệt vay" giữa luồng hỏi hồ sơ | ADVICE-07 | #135 |
 
 ## Lần 5 (13/12/2026, nhóm Tư vấn sau #112)
 

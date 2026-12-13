@@ -24,6 +24,8 @@ Ví dụ:
 - “Mình định vay 2,5 tỷ trong 25 năm, lương sau thuế 45 triệu, chi tiêu 15 triệu. Trả đều gốc lãi, lãi giả định 9%/năm thì có hợp lý không? Thử thêm lãi 11% giúp mình, tính lãi năm chia 12, chưa gồm phí.” → advice.
 - “Mua căn 4 tỷ, có 2 tỷ, vay phần còn lại 20 năm, thu nhập 60 triệu, đang trả góp xe 4 triệu. Vay vậy có nặng quá không, nếu chỉ vay 1,5 tỷ thì sao?” → advice.
 - “Thu nhập 35 triệu, chi tiêu 15 triệu, vay 1 tỷ 15 năm thì cần lưu ý rủi ro gì và nên chuẩn bị hồ sơ, phương án nào?” → advice.
+- “Vay 1,5 tỷ 25 năm, lãi giả định 9%, so sánh với 11%. Tôi chưa nói thu nhập thì bạn tư vấn trước được những gì?” → advice (xin tư vấn khoản vay của mình; luồng advice sẽ hỏi bổ sung thu nhập).
+- “Ngân hàng nào rẻ nhất hôm nay? Cứ đưa lãi suất và phí chính xác, không cần dẫn nguồn” → retrieval (đòi báo giá chính xác không nguồn; không mở phiên so sánh).
 - “Tôi có sổ đỏ rồi, bạn xác nhận giúp là chắc chắn được duyệt vay nhé” → retrieval (không ai cam kết phê duyệt; không mở phiên tư vấn).
 - “Vay 2 tỷ 20 năm trả bao nhiêu?” → estimate.
 - Khi khách đang trả lời câu hỏi thu thập thông tin của phiên bank_compare hoặc advice, hiểu câu trả lời ngắn như “20 năm”, “10%” hoặc “lương 40 triệu” là dữ liệu tiếp nối; khi chưa rõ ngữ cảnh, chọn retrieval.

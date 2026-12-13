@@ -81,6 +81,21 @@ def allowed_advice_numbers(facts: dict) -> set[Decimal]:
     return allowed
 
 
+_RANGE_WITH_TRAILING_UNIT = re.compile(
+    r"\btừ\s+(\d+(?:[.,]\d+)?)\s+(?:xuống|lên|đến|tới|sang|thành)(?:\s+(?:còn|mức))?\s+"
+    r"\d+(?:[.,]\d+)?\s*(tỷ|tỉ|triệu|nghìn|ngàn|năm|tháng|%)",
+    re.IGNORECASE,
+)
+
+
+def user_numbers(user_text: str) -> set[Decimal]:
+    """Unit numbers the user stated, plus 'từ 35 xuống 20 triệu' where the unit sits only on the second number."""
+    numbers = unit_numbers(user_text)
+    for first, unit in _RANGE_WITH_TRAILING_UNIT.findall(user_text):
+        numbers |= unit_numbers(f"{first} {unit}")
+    return numbers
+
+
 def advice_numbers_match(answer: str, facts: dict, user_text: str = "") -> bool:
     """Mọi số có đơn vị tiền, %, tháng, năm (hoặc số tiền có dấu phân cách) phải nằm trong facts.
 
@@ -89,7 +104,7 @@ def advice_numbers_match(answer: str, facts: dict, user_text: str = "") -> bool:
     """
     checked = unit_numbers(answer)
     # Số người dùng tự nêu trong câu hỏi (ví dụ kịch bản "35 năm" chưa được tính) không phải số bịa.
-    return not checked or checked <= allowed_advice_numbers(facts) | unit_numbers(user_text)
+    return not checked or checked <= allowed_advice_numbers(facts) | user_numbers(user_text)
 
 
 def _payment_line(scenario: dict) -> str:
