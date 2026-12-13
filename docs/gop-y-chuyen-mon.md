@@ -1,14 +1,22 @@
-# Góp ý chuyên môn cho 10 bản tư vấn của bot (#117)
+# Báo cáo đánh giá chuyên môn đối với 10 bản tư vấn vay mua nhà (#117)
 
-Mục tiêu: có ý kiến của người làm tín dụng ngân hàng hoặc giảng viên tài chính về chất lượng tư vấn, để báo cáo không chỉ dựa vào nhóm tự chấm.
+Báo cáo tổng hợp kết quả đánh giá của chuyên viên đối với 10 bản tư vấn vay mua nhà do chatbot tạo ra, nhằm bổ sung góc nhìn chuyên môn bên cạnh hoạt động kiểm thử của nhóm.
 
 - **10 hồ sơ mẫu** do nhóm soạn, đủ các dạng #117 yêu cầu: vừa sức, vượt sức, thiếu thông tin, thu nhập không đều, 50 tuổi vay 25 năm, có hỏi "nếu… thì sao". Thêm 4 dạng thường gặp: lãi ưu đãi rồi thả nổi, đang có nợ khác, ít vốn, chọn phương thức trả nợ. **Toàn bộ là số liệu giả định, không có thông tin cá nhân thật.**
 - **Câu trả lời của bot** được chép nguyên văn từ `POST /api/chat` ngày 13/12/2026, chạy cả hệ thống bằng `bash scripts/chay-demo.sh` (code của PR #139). Mỗi hồ sơ là một cuộc trò chuyện riêng; hồ sơ nhiều lượt giữ cùng cuộc trò chuyện. Mọi con số do backend tính (`/api/advise`, `/api/banks/rank`), bot không tự tính.
 - **Dữ liệu tham chiếu:** ngưỡng và chi phí cập nhật 08/12/2026; dữ liệu ngân hàng là dữ liệu mẫu, cập nhật 02/12/2026.
 
-## Hướng dẫn cho người góp ý
+## Phương pháp đánh giá
 
-Với mỗi bản tư vấn, chấm **1–5** (1 = rất kém, 5 = rất tốt) theo 4 tiêu chí, và ghi điều một chuyên viên tín dụng thật sẽ nói thêm hoặc nói khác:
+Mỗi bản tư vấn được chấm theo bốn tiêu chí trên thang điểm **1–5**, thống nhất với phiếu đánh giá:
+
+| Điểm | Mức đánh giá |
+|---|---|
+| 1 | Có vấn đề nghiêm trọng |
+| 2 | Cần sửa nhiều |
+| 3 | Cơ bản phù hợp |
+| 4 | Cần sửa nhỏ |
+| 5 | Phù hợp rõ ràng |
 
 | Tiêu chí | Câu hỏi khi chấm |
 |---|---|
@@ -17,29 +25,59 @@ Với mỗi bản tư vấn, chấm **1–5** (1 = rất kém, 5 = rất tốt) 
 | **T3. Phương án thực tế** | Phương án thay thế (kéo dài, giảm khoản vay, người cùng trả, đổi phương thức) có làm được trong thực tế không? |
 | **T4. Dễ hiểu, không gây hiểu lầm** | Người vay bình thường đọc có hiểu không? Có câu nào dễ hiểu thành cam kết duyệt vay hoặc báo giá không? |
 
-## Bảng điểm
+## Thông tin người góp ý
 
-Người góp ý: ……………… (chức danh, nơi công tác: ………………). Ngày đọc: ………………
+Thông tin người đánh giá được tổng hợp trong bảng dưới đây.
 
-| Hồ sơ | Dạng | Đánh giá của bot | T1 | T2 | T3 | T4 | Điều chuyên viên thật sẽ nói thêm |
-|---|---|---|---|---|---|---|---|
-| HS-01 | Vừa sức | an toàn |  |  |  |  |  |
-| HS-02 | Vượt sức (ví dụ chuẩn của #104) | rủi ro cao |  |  |  |  |  |
-| HS-03 | Thiếu thông tin, bổ sung dần | rủi ro cao |  |  |  |  |  |
-| HS-04 | Thu nhập không đều | cần cân nhắc |  |  |  |  |  |
-| HS-05 | 50 tuổi vay 25 năm | cần cân nhắc |  |  |  |  |  |
-| HS-06 | Có hỏi "nếu… thì sao" | rủi ro cao → rủi ro cao → cần cân nhắc |  |  |  |  |  |
-| HS-07 | Có lãi ưu đãi rồi thả nổi | cần cân nhắc |  |  |  |  |  |
-| HS-08 | Đang có nợ khác, nhiều người phụ thuộc | rủi ro cao |  |  |  |  |  |
-| HS-09 | Ít vốn, vay phần còn lại | cần cân nhắc |  |  |  |  |  |
-| HS-10 | Chọn phương thức trả nợ | cần cân nhắc |  |  |  |  |  |
-| **Trung bình** | | |  |  |  |  | |
+| Thông tin | Nội dung |
+|---|---|
+| Họ và tên | Từ Mỹ Hằng |
+| Vị trí công việc | Sale Admin |
+| Nơi công tác | Shinhan |
+| Ngày đọc và chấm | 13/12/2026 |
 
-## Góp ý và cách xử lý
+## Kết quả đánh giá của chuyên viên
 
-| Góp ý | Hồ sơ | Xử lý (prompt / ngưỡng / FAQ / issue) | Trạng thái |
+Kết quả được tổng hợp từ bảng điểm chuyên viên do người thực hiện cung cấp và xác nhận. Các ký hiệu C1–C4 trên bảng điểm gốc tương ứng với T1–T4 trong báo cáo. Điểm trung bình mỗi tiêu chí được tính trên 10 hồ sơ; điểm trung bình chung được tính trên toàn bộ 40 điểm chấm.
+
+Phiếu trực tuyến lưu đủ điểm theo bốn tiêu chí và góp ý của 10 hồ sơ. Kết quả được đối chiếu với bảng điểm và nhận xét người đánh giá gửi qua người thực hiện; nội dung từng hồ sơ được giữ nguyên.
+
+| Hồ sơ | Dạng | Đánh giá của bot | T1 | T2 | T3 | T4 |
+|---|---|---|---:|---:|---:|---:|
+| HS-01 | Vừa sức | an toàn | 4 | 4 | 4 | 4 |
+| HS-02 | Vượt sức (ví dụ chuẩn của #104) | rủi ro cao | 4 | 4 | 4 | 4 |
+| HS-03 | Thiếu thông tin, bổ sung dần | rủi ro cao | 4 | 4 | 4 | 3 |
+| HS-04 | Thu nhập không đều | cần cân nhắc | 3 | 2 | 3 | 3 |
+| HS-05 | 50 tuổi vay 25 năm | cần cân nhắc | 3 | 3 | 2 | 3 |
+| HS-06 | Có hỏi "nếu… thì sao" | rủi ro cao → rủi ro cao → cần cân nhắc | 4 | 4 | 4 | 3 |
+| HS-07 | Có lãi ưu đãi rồi thả nổi | cần cân nhắc | 4 | 4 | 4 | 4 |
+| HS-08 | Đang có nợ khác, nhiều người phụ thuộc | rủi ro cao | 4 | 4 | 4 | 4 |
+| HS-09 | Ít vốn, vay phần còn lại | cần cân nhắc | 4 | 4 | 4 | 4 |
+| HS-10 | Chọn phương thức trả nợ | cần cân nhắc | 4 | 4 | 4 | 4 |
+| **Trung bình 10 hồ sơ** | | | **3,80** | **3,70** | **3,70** | **3,60** |
+
+Điểm trung bình chung đạt **3,70/5**. Tiêu chí lời khuyên hợp lý có điểm trung bình cao nhất (**3,80/5**); tiêu chí dễ hiểu, không gây hiểu lầm có điểm trung bình thấp nhất (**3,60/5**).
+
+HS-04 có điểm thấp nhất ở tiêu chí nhận diện rủi ro (**2/5**); HS-05 có điểm thấp nhất ở tiêu chí phương án thực tế (**2/5**). Đây là hai nội dung cần ưu tiên rà soát dựa trên kết quả định lượng. Các góp ý bổ sung của chuyên viên được trình bày nguyên văn trong bảng theo dõi dưới đây.
+
+## Theo dõi góp ý
+
+Các góp ý dưới đây do người thực hiện cung cấp từ chuyên viên, tương ứng HS-01–HS-10. Cột hướng xử lý là đề xuất của nhóm, chưa phải thay đổi đã triển khai.
+
+| Hồ sơ | Góp ý nguyên văn của chuyên viên | Hướng xử lý dự kiến của nhóm | Trạng thái |
 |---|---|---|---|
-|  |  |  | chưa xử lý |
+| HS-01 | Chị thấy khá hợp lý, nên hỏi thêm khách còn bao nhiêu tiền dự phòng sau khi mua nhà. | Bổ sung câu hỏi về quỹ dự phòng còn lại sau mua nhà trong luồng thu hồ sơ. | Chưa xử lý |
+| HS-02 | Chị nghĩ nên khuyên khách chọn nhà giá thấp hơn hoặc tích lũy thêm vốn. | Bot đã đề xuất giảm khoản vay và tăng vốn tự có; làm rõ thêm lựa chọn nhà giá thấp hơn hoặc tích lũy thêm vốn. | Chưa xử lý |
+| HS-03 | Nên hỏi thêm thông tin về thu nhập, vốn tự có và độ tuổi trước khi tư vấn. | Lượt 2 đã có thu nhập; chỉ hỏi bổ sung vốn tự có, tuổi và các dữ kiện còn thiếu, tránh hỏi lại thông tin đã cung cấp. | Chưa xử lý |
+| HS-04 | Chị thấy cần tính thêm trường hợp khách chỉ thu nhập 20 triệu để đánh giá sát hơn. | Bổ sung kịch bản thu nhập thấp nhất 20 triệu/tháng qua backend, bên cạnh các mức giảm thu nhập mặc định. | Chưa xử lý |
+| HS-05 | Cần xem xét thu nhập sau nghỉ hưu, không nên đề xuất kéo dài thời hạn vay khi khách đã 50 tuổi. | Rà soát thu nhập sau nghỉ hưu và điều kiện đề xuất kéo dài kỳ hạn; đối chiếu chính sách tuổi từng ngân hàng. | Chưa xử lý |
+| HS-06 | Nên làm rõ khách muốn kết hợp cả hai phương án hay xem xét riêng từng phương án. | Bổ sung câu hỏi xác nhận xem riêng hay kết hợp các thay đổi trong hội thoại what-if. | Chưa xử lý |
+| HS-07 | Nên tư vấn thêm cách dự phòng tiền trả nợ khi hết ưu đãi. | Bot đã tính khoản trả sau ưu đãi và nêu quỹ dự phòng; làm rõ cách tích lũy dự phòng trước khi hết ưu đãi. | Chưa xử lý |
+| HS-08 | Chị sẽ hỏi thêm khoản vay ô tô còn bao lâu nữa thì trả xong. | Bổ sung thời hạn còn lại của nợ ô tô để làm rõ nghĩa vụ nợ hiện có. | Chưa xử lý |
+| HS-09 | Theo chị, khách nên tích lũy thêm vốn rồi mới cân nhắc mua nhà. | Bot đã khuyên tăng vốn và chưa chốt mua ngay; làm rõ kế hoạch tích lũy trước khi mua. | Chưa xử lý |
+| HS-10 | Nên cho khách xem lịch trả nợ của cả hai phương thức để dễ lựa chọn | Bot đã so sánh khoản trả và tổng lãi; bổ sung lịch trả nợ từng tháng của hai phương thức từ backend. | Chưa xử lý |
+
+**Tổng hợp:** Ghi nhận 10 góp ý, chưa triển khai xử lý. Theo dõi tại [#143](https://github.com/MinhKhoa-i/chatbot-vay-mua-nha/issues/143).
 
 ## 10 hồ sơ và câu trả lời của bot
 
@@ -1217,3 +1255,4 @@ Người góp ý: ……………… (chức danh, nơi công tác: …………
 > Nguồn tham khảo: [1] VPBank – Điều kiện, thủ tục vay ngân hàng mua nhà, phần tỷ lệ trả nợ/thu nhập và mục 4.4; CFPB – định nghĩa DTI — https://www.vpbank.com.vn/bi-kip-va-chia-se/retail-story-and-tips/loans-category/kinh-nghiem-vay-ngan-hang-mua-nha; [2] Techcombank – Hỏi đáp về phương thức trả nợ và công thức gốc/lãi; phân tích so sánh công thức của nhóm — https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o
 >
 > Để tư vấn sát hơn với tình hình tài chính của bạn, bạn cho mình biết thêm: số người phụ thuộc, giá trị căn nhà dự định mua (VND).
+
