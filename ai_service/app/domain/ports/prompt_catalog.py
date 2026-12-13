@@ -23,6 +23,7 @@ class PromptName(StrEnum):
     ADVICE_WHAT_IF = "advice_what_if"
     ADVICE_WHAT_IF_NONE = "advice_what_if_none"
     ADVICE_WHAT_IF_INVALID = "advice_what_if_invalid"
+    ADVICE_INTERRUPTION = "advice_interruption"
     INTENT_CLASSIFICATION = "intent_classification"
     CHAT_SYSTEM = "chat_system"
     TURN_GUIDANCE = "turn_guidance"

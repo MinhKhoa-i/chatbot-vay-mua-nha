@@ -14,9 +14,10 @@ from app.application.use_cases.advice_numbers import (
     render_advice_fallback,
     user_numbers,
 )
-from app.application.use_cases.advise_loan import AdviseUseCase
+from app.application.use_cases.advise_loan import AdviseUseCase, pending_advice_question
 from app.application.use_cases.bank_compare_numbers import (
     bank_compare_numbers_match,
+    retrieval_extra_numbers,
     retrieval_numbers_match,
     unit_numbers,
 )
@@ -210,6 +211,12 @@ class StreamChatUseCase:
                             estimate_state = EstimateSession()
                         if snapshot.bank_compare_session.active:
                             bank_compare_state = BankCompareSession()
+            # Khách hỏi xen ngang khi luồng tư vấn còn đang hỏi hồ sơ (#135): trả lời câu đó rồi hỏi tiếp.
+            advice_interrupted = (
+                intent in {ChatIntent.RETRIEVAL, ChatIntent.GENERAL}
+                and snapshot.advice_profile.active
+                and advice_turn is not None and not advice_turn.handled
+            )
             if intent == ChatIntent.ESTIMATE:
                 grounded = GroundedContext((), "", ())
                 deterministic = estimate_turn.answer
@@ -256,6 +263,8 @@ class StreamChatUseCase:
                         if intent == ChatIntent.GENERAL
                         else self._response_policy.retrieval_guidance
                     )
+                    if advice_interrupted:
+                        guidance = f"{guidance}\n\n{self._prompts.get(PromptName.ADVICE_INTERRUPTION)}"
                 stage = "model"
                 try:
                     async with asyncio.timeout(45):
@@ -304,7 +313,10 @@ class StreamChatUseCase:
                     *grounded.citations,
                 )
                 if not retrieval_numbers_match(answer, sources=sources):
-                    logger.warning("RETRIEVAL_NUMBER_MISMATCH")
+                    logger.warning(
+                        "RETRIEVAL_NUMBER_MISMATCH extra=%s",
+                        [str(n) for n in sorted(retrieval_extra_numbers(answer, sources=sources))[:10]],
+                    )
                     answer = _RETRIEVAL_NUMBER_FALLBACK
                     yield ChatEvent("delta", {"text": answer})
                 else:
@@ -316,6 +328,11 @@ class StreamChatUseCase:
                     citation_footer = "\n\nNguồn tham khảo: " + "; ".join(cited_sources)
                     answer += citation_footer
                     yield ChatEvent("delta", {"text": citation_footer})
+            if advice_interrupted:
+                reminder = pending_advice_question(snapshot.advice_profile, self._prompts)
+                if reminder:
+                    answer = f"{answer.rstrip()}\n\n{reminder}"
+                    yield ChatEvent("delta", {"text": f"\n\n{reminder}"})
             stage = "commit"
             commit = await self._repository.commit(
                 request, request_id=snapshot.request_id, lease_token=snapshot.lease_token,

@@ -88,13 +88,18 @@ def retrieval_numbers_match(answer: str, *, sources: tuple[str, ...]) -> bool:
     shortcut: checks numeric values on financial/term units and grouped amounts (skips structural
     ordinals like 'Bước 2' and 'năm đầu (12 tháng)'); keep prompt grounding rules too.
     """
+    return not retrieval_extra_numbers(answer, sources=sources)
+
+
+def retrieval_extra_numbers(answer: str, *, sources: tuple[str, ...]) -> set[Decimal]:
+    """Các số có đơn vị trong câu trả lời tra cứu mà không có trong câu hỏi, lịch sử hay nguồn."""
     checked = unit_numbers(answer)
     if not checked:
-        return True
+        return set()
     allowed = {
         number
         for source in sources
         if source
         for number in _numbers(_RANGE_HYPHEN_PATTERN.sub(" ", _CITATION_PATTERN.sub("", source)))
     }
-    return checked <= allowed
+    return checked - allowed
