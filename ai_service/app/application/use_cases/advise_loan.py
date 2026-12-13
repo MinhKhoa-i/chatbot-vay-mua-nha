@@ -1,9 +1,24 @@
 import asyncio
-from dataclasses import dataclass, replace
+import logging
+from dataclasses import asdict, dataclass, fields, replace
+from decimal import Decimal
+from typing import Any
 
 from app.domain.entities.advice_profile import AdviceProfile
+from app.domain.entities.bank_rank import BankRankRequest, BankRankResult, RankedBank
+from app.domain.entities.knowledge_evidence import GroundedContext
+from app.domain.entities.loan_advice import LoanAdviceInput, LoanAdviceResult
+from app.domain.entities.loan_estimate import ANNUITY
+from app.domain.errors import RetrievalError
 from app.domain.ports.advice_extractor import AdviceExtractionError, AdviceExtractor
+from app.domain.ports.bank_ranker import BankRankError, BankRanker
+from app.domain.ports.knowledge_retrieval import KnowledgeRetriever
+from app.domain.ports.loan_advisor import LoanAdviceError, LoanAdvisor
 from app.domain.ports.prompt_catalog import PromptCatalog, PromptName
+
+logger = logging.getLogger(__name__)
+_TOP_RANKED_BANKS = 3
+_ADVICE_RETRIEVAL_TERMS = "hồ sơ quy trình vay mua nhà rủi ro lời khuyên"
 
 ADVICE_FIELD_LABELS = {
     "amount": "số tiền dự định vay (VND)",
@@ -15,14 +30,45 @@ ADVICE_FIELD_LABELS = {
     "own_capital": "số vốn tự có hiện tại (VND)",
     "age": "độ tuổi của người vay chính",
     "income_type": "loại thu nhập (lương ổn định, kinh doanh, hay thu nhập không đều)",
+    "promo_rate": "lãi suất ưu đãi (%/năm)",
+    "promo_duration_months": "số tháng hưởng lãi ưu đãi",
 }
 
 
-def render_advice_questions(fields: tuple[str, ...], prompts: PromptCatalog) -> str:
-    if not fields:
+def render_advice_questions(fields_to_ask: tuple[str, ...], prompts: PromptCatalog) -> str:
+    if not fields_to_ask:
         return ""
-    labels = ", ".join(ADVICE_FIELD_LABELS[name] for name in fields)
+    labels = ", ".join(ADVICE_FIELD_LABELS[name] for name in fields_to_ask)
     return prompts.get(PromptName.ADVICE_QUESTIONS).format(fields=labels)
+
+
+def serialize_advice_profile(profile: AdviceProfile) -> dict[str, Any]:
+    return {
+        f.name: float(v) if isinstance(v, Decimal) else v
+        for f in fields(profile)
+        if f.name != "status" and (v := getattr(profile, f.name)) is not None
+    }
+
+
+def serialize_ranked_bank(bank: RankedBank) -> dict[str, Any]:
+    data = asdict(bank)
+    if data["floating_rate"] is not None:
+        data["floating_rate"] = float(data["floating_rate"])
+    return data
+
+
+def _follow_up_fields(profile: AdviceProfile) -> tuple[str, ...]:
+    promo_missing: list[str] = []
+    if profile.promo_rate is not None and not profile.promo_duration_months:
+        promo_missing.append("promo_duration_months")
+    elif profile.promo_rate is None and profile.promo_duration_months:
+        promo_missing.append("promo_rate")
+    base = profile.next_questions()
+    if not promo_missing:
+        return base
+    if "monthly_income" in base:
+        return ("monthly_income", promo_missing[0])
+    return tuple((*promo_missing, *base))[:2]
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,21 +76,31 @@ class AdviceTurn:
     answer: str
     profile: AdviceProfile
     handled: bool = True
+    advice: dict[str, Any] | None = None
+    facts: dict[str, Any] | None = None
+    grounded: GroundedContext = GroundedContext((), "", ())
+    follow_up_question: str = ""
 
 
-class CollectAdviceProfileUseCase:
-    """Collect and persist an AdviceProfile across chat turns using deterministic follow-up questions."""
+class AdviseUseCase:
+    """Coordinate profile updates, backend advice/ranking, and grounded retrieval for ADVICE turns."""
 
-    def __init__(self, extractor: AdviceExtractor, prompts: PromptCatalog) -> None:
+    def __init__(
+        self,
+        extractor: AdviceExtractor,
+        advisor: LoanAdvisor,
+        ranker: BankRanker,
+        retrieval: KnowledgeRetriever | None,
+        prompts: PromptCatalog,
+    ) -> None:
         self._extractor = extractor
+        self._advisor = advisor
+        self._ranker = ranker
+        self._retrieval = retrieval
         self._prompts = prompts
 
     async def execute(
-        self,
-        text: str,
-        profile: AdviceProfile,
-        *,
-        history: tuple[tuple[str, str], ...] = (),
+        self, text: str, profile: AdviceProfile, *, history: tuple[tuple[str, str], ...] = (),
     ) -> AdviceTurn:
         try:
             async with asyncio.timeout(10):
@@ -56,11 +112,86 @@ class CollectAdviceProfileUseCase:
         if extraction.action == "cancel":
             return AdviceTurn(self._prompts.get(PromptName.ADVICE_CANCELLED), AdviceProfile())
         updated = profile.updated(extraction.updates)
-        next_fields = updated.next_questions()
-        if next_fields:
-            return AdviceTurn(render_advice_questions(next_fields, self._prompts), updated)
-        # shortcut: full backend advice assessment and 7-section reply are wired in issue #112
-        return AdviceTurn(
-            "Mình đã ghi nhận đầy đủ hồ sơ tư vấn vay mua nhà của bạn.",
-            replace(updated, status="advised"),
+        if not updated.ready:
+            return AdviceTurn(render_advice_questions(updated.next_questions(), self._prompts), updated)
+
+        advice_input = self._build_advice_input(updated)
+        if updated.rate is not None:
+            advice_result, rank_result = await asyncio.gather(
+                self._call_advise(advice_input),
+                self._call_rank(self._build_rank_request(updated, updated.rate)),
+            )
+        else:
+            advice_result = await self._call_advise(advice_input)
+            echoed_rate = advice_result.payload.get("input", {}).get("rate")
+            assumed_rate = None if echoed_rate is None else Decimal(str(echoed_rate))
+            rank_result = await self._call_rank(self._build_rank_request(updated, assumed_rate))
+
+        bank_codes = tuple(bank.id for bank in rank_result.ranked) if rank_result is not None else ()
+        grounded = await self._retrieve(text, advice_result.reasons, bank_codes)
+        top_ranked = (
+            [serialize_ranked_bank(b) for b in rank_result.ranked[:_TOP_RANKED_BANKS]]
+            if rank_result is not None else []
         )
+        advice_payload: dict[str, Any] = {
+            **advice_result.payload,
+            "profile": serialize_advice_profile(updated),
+            "ranked_banks": top_ranked,
+        }
+        facts: dict[str, Any] = dict(advice_payload)
+        if rank_result is not None:
+            facts["banks_updated_at"] = rank_result.updated_at
+            facts["banks_is_sample"] = rank_result.is_sample
+        if grounded.prompt_context:
+            facts["sources"] = [block for block in grounded.prompt_context.split("\n\n") if block.strip()]
+
+        follow_up_fields = _follow_up_fields(updated)
+        follow_up_question = render_advice_questions(follow_up_fields, self._prompts)
+        next_profile = updated if follow_up_fields else replace(updated, status="advised")
+        return AdviceTurn(
+            "", next_profile, advice=advice_payload, facts=facts,
+            grounded=grounded, follow_up_question=follow_up_question,
+        )
+
+    @staticmethod
+    def _build_advice_input(profile: AdviceProfile) -> LoanAdviceInput:
+        values = {f.name: getattr(profile, f.name) for f in fields(profile) if f.name != "status"}
+        if not (profile.promo_rate is not None and bool(profile.promo_duration_months)):
+            values["promo_rate"], values["promo_duration_months"] = None, 0
+        return LoanAdviceInput(**values)
+
+    @staticmethod
+    def _build_rank_request(profile: AdviceProfile, assumed_rate: Decimal | None) -> BankRankRequest:
+        assert profile.amount is not None and profile.years is not None
+        return BankRankRequest(
+            amount=profile.amount, years=profile.years, method=profile.method or ANNUITY,
+            property_value=profile.property_value, assumed_floating_rate=assumed_rate,
+        )
+
+    async def _call_advise(self, request: LoanAdviceInput) -> LoanAdviceResult:
+        try:
+            async with asyncio.timeout(10):
+                return await self._advisor.advise(request)
+        except TimeoutError as exc:
+            raise LoanAdviceError("LOAN_ADVICE_TIMEOUT") from exc
+
+    async def _call_rank(self, request: BankRankRequest) -> BankRankResult | None:
+        try:
+            async with asyncio.timeout(10):
+                return await self._ranker.rank(request)
+        except (BankRankError, TimeoutError):
+            logger.warning("ADVICE_BANK_RANK_UNAVAILABLE", exc_info=True)
+            return None
+
+    async def _retrieve(
+        self, text: str, reasons: tuple[str, ...], bank_codes: tuple[str, ...],
+    ) -> GroundedContext:
+        if self._retrieval is None:
+            return GroundedContext((), "", ())
+        query = " ".join(p for p in (text.strip(), " ".join(reasons), _ADVICE_RETRIEVAL_TERMS) if p)
+        try:
+            async with asyncio.timeout(15):
+                return await self._retrieval.retrieve(query, bank_codes=bank_codes)
+        except (RetrievalError, TimeoutError):
+            logger.warning("ADVICE_RETRIEVAL_UNAVAILABLE", exc_info=True)
+            return GroundedContext((), "", ())

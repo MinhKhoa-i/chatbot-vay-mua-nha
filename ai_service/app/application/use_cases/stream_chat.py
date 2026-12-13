@@ -8,7 +8,8 @@ from dataclasses import asdict
 from app.application.services.chat_response_policy import ChatResponsePolicy
 from app.application.services.request_fingerprint import chat_request_fingerprint
 from app.application.services.retrieval_query import RetrievalQueryBuilder
-from app.application.use_cases.advise_loan import CollectAdviceProfileUseCase
+from app.application.use_cases.advice_numbers import advice_numbers_match, render_advice_fallback
+from app.application.use_cases.advise_loan import AdviseUseCase
 from app.application.use_cases.bank_compare_numbers import (
     bank_compare_numbers_match,
     retrieval_numbers_match,
@@ -62,7 +63,7 @@ class StreamChatUseCase:
         response_policy: ChatResponsePolicy | None = None,
         estimate: EstimateLoanUseCase | None = None,
         bank_compare: CompareBanksUseCase | None = None,
-        advice: CollectAdviceProfileUseCase | None = None,
+        advice: AdviseUseCase | None = None,
     ) -> None:
         self._prompts = prompts
         self._estimate = estimate
@@ -149,6 +150,7 @@ class StreamChatUseCase:
             estimate_result = None
             bank_compare_state = None
             advice_state = None
+            advice_result = None
             if intent == ChatIntent.ESTIMATE:
                 stage = "estimate"
                 if self._estimate is None:
@@ -196,7 +198,8 @@ class StreamChatUseCase:
                     intent = ChatIntent.RETRIEVAL
                 else:
                     advice_state = advice_turn.profile
-                    if advice_state.active:
+                    advice_result = advice_turn.advice
+                    if advice_state.status != "idle":
                         if snapshot.estimate_session.active:
                             estimate_state = EstimateSession()
                         if snapshot.bank_compare_session.active:
@@ -205,8 +208,15 @@ class StreamChatUseCase:
                 grounded = GroundedContext((), "", ())
                 deterministic = estimate_turn.answer
             elif intent == ChatIntent.ADVICE:
-                grounded = GroundedContext((), "", ())
-                deterministic = advice_turn.answer
+                if advice_turn.facts is not None:
+                    context = json.dumps(advice_turn.facts, ensure_ascii=False, default=str)
+                    grounded = GroundedContext(
+                        advice_turn.grounded.evidence, context, advice_turn.grounded.citations,
+                    )
+                    deterministic = None
+                else:
+                    grounded = GroundedContext((), "", ())
+                    deterministic = advice_turn.answer
             elif intent == ChatIntent.BANK_COMPARE:
                 if bank_compare_turn.result is not None:
                     context = json.dumps({
@@ -230,7 +240,9 @@ class StreamChatUseCase:
                 answer_parts.append(deterministic)
                 yield ChatEvent("delta", {"text": deterministic})
             else:
-                if intent == ChatIntent.BANK_COMPARE:
+                if intent == ChatIntent.ADVICE:
+                    guidance = self._prompts.get(PromptName.ADVICE)
+                elif intent == ChatIntent.BANK_COMPARE:
                     guidance = self._prompts.get(PromptName.BANK_COMPARE_GUIDANCE)
                 else:
                     guidance = (
@@ -249,12 +261,27 @@ class StreamChatUseCase:
                             knowledge_context=grounded.prompt_context,
                         ):
                             answer_parts.append(fragment)
-                            if intent not in {ChatIntent.BANK_COMPARE, ChatIntent.RETRIEVAL}:
+                            if intent not in {ChatIntent.BANK_COMPARE, ChatIntent.RETRIEVAL, ChatIntent.ADVICE}:
                                 yield ChatEvent("delta", {"text": fragment})
                 except TimeoutError as exc:
                     raise ChatProviderUnavailable(code="MODEL_TIMEOUT") from exc
             answer = "".join(answer_parts)
-            if intent == ChatIntent.BANK_COMPARE and deterministic is None:
+            if intent == ChatIntent.ADVICE and deterministic is None:
+                used_fallback = False
+                if not advice_numbers_match(answer, advice_turn.facts):
+                    logger.warning("ADVICE_NUMBER_MISMATCH")
+                    answer = render_advice_fallback(advice_turn.facts, self._prompts)
+                    used_fallback = True
+                else:
+                    cited_sources = _cited_sources(answer, grounded.citations)
+                    if cited_sources:
+                        answer += "\n\nNguồn tham khảo: " + "; ".join(cited_sources)
+                if advice_turn.follow_up_question and (
+                    not used_fallback or not advice_turn.facts.get("missing_fields")
+                ):
+                    answer = f"{answer.rstrip()}\n\n{advice_turn.follow_up_question}"
+                yield ChatEvent("delta", {"text": answer})
+            elif intent == ChatIntent.BANK_COMPARE and deterministic is None:
                 if not bank_compare_numbers_match(answer, bank_compare_turn.session, bank_compare_turn.result):
                     logger.warning("BANK_COMPARE_NUMBER_MISMATCH")
                     answer = bank_compare_turn.answer
@@ -274,11 +301,12 @@ class StreamChatUseCase:
                 else:
                     for fragment in answer_parts:
                         yield ChatEvent("delta", {"text": fragment})
-            cited_sources = _cited_sources(answer, grounded.citations)
-            if cited_sources and deterministic is None:
-                citation_footer = "\n\nNguồn tham khảo: " + "; ".join(cited_sources)
-                answer += citation_footer
-                yield ChatEvent("delta", {"text": citation_footer})
+            if intent != ChatIntent.ADVICE:
+                cited_sources = _cited_sources(answer, grounded.citations)
+                if cited_sources and deterministic is None:
+                    citation_footer = "\n\nNguồn tham khảo: " + "; ".join(cited_sources)
+                    answer += citation_footer
+                    yield ChatEvent("delta", {"text": citation_footer})
             stage = "commit"
             commit = await self._repository.commit(
                 request, request_id=snapshot.request_id, lease_token=snapshot.lease_token,
@@ -289,10 +317,11 @@ class StreamChatUseCase:
                     bank_compare_session=bank_compare_state,
                     advice_profile=advice_state,
                     conversation_memory=self._updated_memory(
-                        snapshot, estimate_state, bank_compare_state, len(snapshot.history) + 1,
+                        snapshot, estimate_state, bank_compare_state, advice_state, len(snapshot.history) + 1,
                     ),
                 ),
                 estimate=estimate_result,
+                advice=advice_result,
             )
             if commit.response_status >= 400:
                 yield ChatEvent("error", {"code": commit.error_code or "REQUEST_FAILED", "retryable": commit.retryable})
@@ -316,8 +345,20 @@ class StreamChatUseCase:
         snapshot: ChatSnapshot,
         estimate_state,
         bank_compare_state,
+        advice_state,
         source_seq: int,
     ) -> ConversationMemory | None:
+        if advice_state is not None and advice_state.status != "idle":
+            return snapshot.conversation_memory.merge_advice(
+                amount=advice_state.amount,
+                years=advice_state.years,
+                user_provided_rate=advice_state.rate,
+                promo_rate=advice_state.promo_rate,
+                promo_duration_months=advice_state.promo_duration_months,
+                repayment_method=advice_state.method,
+                property_value=advice_state.property_value,
+                source_seq=source_seq,
+            )
         if estimate_state is not None:
             if estimate_state.status == "idle":
                 return ConversationMemory(

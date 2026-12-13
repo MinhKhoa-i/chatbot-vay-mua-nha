@@ -96,6 +96,7 @@ async def test_commit_records_one_intent_without_modifying_profile(legacy, corru
     )
     assert result.response_status == 200
     assert result.response_body["estimate"] is None
+    assert result.response_body["advice"] is None
     assert result.version == conversation.version == saved["conversation_version"] == 1
     assert saved["active_intents"] == ["retrieval"]
     assert saved["pending_tasks"] == [] and saved["pending_question"] is None

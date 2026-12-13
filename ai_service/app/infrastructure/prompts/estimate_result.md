@@ -6,3 +6,5 @@ Kết quả mô phỏng từ công cụ tính toán backend:
 - Tổng lãi toàn kỳ: khoảng {total_interest} VND.
 
 Chưa bao gồm phí, bảo hiểm hoặc thay đổi lãi suất ngoài giả định trên.{payment_note} Đây là mô phỏng tham khảo, không phải đánh giá khả năng chi trả, hạn mức hay cam kết phê duyệt của ngân hàng.
+
+Bạn muốn mình đánh giá khả năng vay và rủi ro không?

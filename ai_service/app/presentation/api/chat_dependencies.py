@@ -4,11 +4,12 @@ from functools import lru_cache
 from fastapi import HTTPException
 
 from app.application.services.knowledge_retrieval import KnowledgeRetrievalService
-from app.application.use_cases.advise_loan import CollectAdviceProfileUseCase
+from app.application.use_cases.advise_loan import AdviseUseCase
 from app.application.use_cases.compare_banks import CompareBanksUseCase
 from app.application.use_cases.estimate_loan import EstimateLoanUseCase
 from app.application.use_cases.stream_chat import StreamChatUseCase
 from app.infrastructure.finance.http_bank_ranker import HttpBankRanker
+from app.infrastructure.finance.http_loan_advisor import HttpLoanAdvisor
 from app.infrastructure.finance.http_loan_calculator import HttpLoanCalculator
 from app.infrastructure.llm.openai_advice_extractor import OpenAIAdviceExtractor
 from app.infrastructure.llm.openai_bank_compare_extractor import OpenAIBankCompareExtractor
@@ -61,6 +62,8 @@ def _build_stream_chat_use_case() -> StreamChatUseCase:
         )
     except ValueError as exc:
         raise ChatConfigurationError("EMBEDDING_CONFIGURATION_INVALID", stage="embedding_configuration") from exc
+    retrieval = KnowledgeRetrievalService(PostgresKnowledgeRepository(sessions), embedder)
+    bank_ranker = HttpBankRanker(settings.loan_backend_base_url)
     return StreamChatUseCase(
         OpenAIChatAdapter(
             base_url=settings.llm_base_url, api_key=settings.llm_api_key,
@@ -73,7 +76,7 @@ def _build_stream_chat_use_case() -> StreamChatUseCase:
             model=settings.llm_model, timeout_seconds=min(settings.llm_timeout_seconds, 10.0),
             prompts=prompts,
         ),
-        retrieval=KnowledgeRetrievalService(PostgresKnowledgeRepository(sessions), embedder),
+        retrieval=retrieval,
         estimate=EstimateLoanUseCase(
             OpenAIEstimateExtractor(
                 base_url=settings.llm_base_url, api_key=settings.llm_api_key,
@@ -88,14 +91,17 @@ def _build_stream_chat_use_case() -> StreamChatUseCase:
                 model=settings.llm_model, prompts=prompts,
                 timeout_seconds=min(settings.llm_timeout_seconds, 10.0),
             ),
-            HttpBankRanker(settings.loan_backend_base_url), prompts,
+            bank_ranker, prompts,
         ),
-        advice=CollectAdviceProfileUseCase(
+        advice=AdviseUseCase(
             OpenAIAdviceExtractor(
                 base_url=settings.llm_base_url, api_key=settings.llm_api_key,
                 model=settings.llm_model, prompts=prompts,
                 timeout_seconds=min(settings.llm_timeout_seconds, 10.0),
             ),
+            HttpLoanAdvisor(settings.loan_backend_base_url),
+            bank_ranker,
+            retrieval,
             prompts,
         ),
     )

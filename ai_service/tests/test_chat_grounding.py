@@ -31,11 +31,18 @@ class FakeRepository(ChatTurnRepository):
             0, self.history, uuid4(), uuid4(), conversation_memory=self.conversation_memory,
         ))
 
-    async def commit(self, request, *, request_id, lease_token, snapshot_version, answer, state_update=None, estimate=None):
+    async def commit(
+        self, request, *, request_id, lease_token, snapshot_version, answer,
+        state_update=None, estimate=None, advice=None,
+    ):
         self.committed_answer = answer
         self.committed_estimate = estimate
+        self.committed_advice = advice
         self.state_update = state_update
-        return ChatCommit({"reply": answer, "estimate": estimate}, 200, uuid4(), uuid4(), snapshot_version + 1)
+        return ChatCommit(
+            {"reply": answer, "estimate": estimate, "advice": advice},
+            200, uuid4(), uuid4(), snapshot_version + 1,
+        )
 
     async def fail(self, request, *, request_id, lease_token, error_code, response_status, retryable):
         return True

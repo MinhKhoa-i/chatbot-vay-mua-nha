@@ -423,7 +423,7 @@ class PostgresConversationRepository(ChatTurnRepository):
     async def commit(
         self, request: ChatRequest, *, request_id: UUID, lease_token: UUID,
         snapshot_version: int, answer: str, state_update: ChatSnapshotUpdate | None = None,
-        estimate: LoanEstimateResult | None = None,
+        estimate: LoanEstimateResult | None = None, advice: dict | None = None,
     ) -> ChatCommit:
         async with self._session_factory() as session:
             async with session.begin():
@@ -546,6 +546,7 @@ class PostgresConversationRepository(ChatTurnRepository):
                     "conversation_version": next_version, "user_message_id": str(user_id),
                     "assistant_message_id": str(assistant_id), "reply": answer,
                     "estimate": self._serialize_estimate(estimate),
+                    "advice": advice,
                 }
                 ledger.status = "completed"
                 ledger.lease_token = None
