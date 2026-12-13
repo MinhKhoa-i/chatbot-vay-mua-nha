@@ -161,7 +161,7 @@ def test_constructor_validates_base_url_and_timeout():
 
 
 def fields_of(profile: AdviceProfile) -> dict:
-    return {f.name: getattr(profile, f.name) for f in fields(profile) if f.name != "status"}
+    return {f.name: getattr(profile, f.name) for f in fields(profile) if f.name not in {"status", "pending_what_if"}}
 
 
 def test_loan_advice_input_accepts_advice_profile_fields_directly():

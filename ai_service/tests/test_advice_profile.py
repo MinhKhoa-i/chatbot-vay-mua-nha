@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -103,7 +104,7 @@ def test_advice_profile_codec_round_trip_and_corruption():
         status="collecting",
     )
     encoded = {"advice_profile": encode_advice_profile(profile)}
-    assert encoded["advice_profile"]["schema_version"] == 1
+    assert encoded["advice_profile"]["schema_version"] == 2
     assert encoded["advice_profile"]["rate"] == "10.5"
     assert decode_advice_profile(encoded) == profile
     assert decode_advice_profile({}) == AdviceProfile()
@@ -112,6 +113,34 @@ def test_advice_profile_codec_round_trip_and_corruption():
         decode_advice_profile({"advice_profile": {"age": 15}})
     with pytest.raises(PayloadCipherError):
         decode_advice_profile({"advice_profile": {**encoded["advice_profile"], "schema_version": 99}})
+
+
+def test_codec_keeps_pending_what_if_and_reads_schema_v1():
+    profile = AdviceProfile(
+        amount=3_000_000_000, years=20, rate=Decimal("10"), monthly_income=40_000_000, status="advised",
+        pending_what_if={"years": 25, "monthly_income_delta": 20_000_000, "rate": Decimal("9.5")},
+    )
+    encoded = {"advice_profile": encode_advice_profile(profile)}
+    assert encoded["advice_profile"]["pending_what_if"]["rate"] == "9.5"
+    assert decode_advice_profile(encoded) == profile
+
+    old = dict(encoded["advice_profile"], schema_version=1)
+    del old["pending_what_if"]
+    assert decode_advice_profile({"advice_profile": old}) == replace(profile, pending_what_if=None)
+    with pytest.raises(PayloadCipherError):  # bản 2 bắt buộc có khóa pending_what_if
+        decode_advice_profile({"advice_profile": dict(old, schema_version=2)})
+
+
+def test_pending_what_if_requires_advised_profile_and_known_keys():
+    with pytest.raises(ValueError):
+        AdviceProfile(amount=1, years=20, status="idle", pending_what_if={"years": 25})
+    with pytest.raises(ValueError):
+        AdviceProfile(amount=1, status="collecting", pending_what_if={"years": 25})
+    with pytest.raises(ValueError):
+        AdviceProfile(amount=1, years=20, status="advised", pending_what_if={"tuoi_moi": 30})
+    advised = AdviceProfile(amount=1, years=20, status="advised", pending_what_if={"years": 25})
+    assert advised.updated({"age": 30}).pending_what_if is None  # bổ sung hồ sơ thì bỏ phương án đang chờ
+    assert "pending_what_if" not in advised.assessment_values()
 
 
 def test_conversation_memory_seeds_advice_profile():

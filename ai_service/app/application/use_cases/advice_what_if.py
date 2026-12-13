@@ -2,7 +2,7 @@
 
 Khách hỏi "nếu vay 25 năm", "nếu vợ tôi cùng trả thêm 20 triệu", "nếu có thêm 500 triệu vốn": code áp
 thay đổi lên **bản sao** `AdviceProfile`, luồng tư vấn gọi lại `/api/advise` cho bản sao, rồi trả bảng
-trước / sau. Hồ sơ gốc chỉ đổi khi khách chốt phương án (việc nối vào chat làm sau #112).
+trước / sau. Hồ sơ gốc chỉ đổi khi khách chốt phương án (`accept_what_if`, nối trong `AdviseUseCase`).
 
 Số tương đối ("thêm 20 triệu") do code cộng, LLM chỉ trích `{"monthly_income_delta": 20000000}`.
 """
@@ -12,19 +12,14 @@ from dataclasses import replace
 
 from app.application.use_cases.advice_numbers import RATING_TEXT, advice_numbers_match
 from app.application.use_cases.estimate_loan import format_rate, format_vnd
-from app.domain.entities.advice_profile import ADVICE_FIELDS, AdviceProfile
+from app.domain.entities.advice_profile import (
+    ADVICE_FIELDS,
+    WHAT_IF_DELTA_FIELDS as DELTA_FIELDS,
+    WHAT_IF_KEYS,
+    AdviceProfile,
+)
 from app.domain.ports.prompt_catalog import PromptCatalog, PromptName
 
-# Khóa *_delta -> trường được cộng thêm (số âm là giảm).
-DELTA_FIELDS = {
-    "amount_delta": "amount",
-    "years_delta": "years",
-    "monthly_income_delta": "monthly_income",
-    "monthly_expenses_delta": "monthly_expenses",
-    "existing_monthly_debt_delta": "existing_monthly_debt",
-    "own_capital_delta": "own_capital",
-}
-WHAT_IF_KEYS = frozenset(ADVICE_FIELDS) | frozenset(DELTA_FIELDS)
 _ZERO_DEFAULT_FIELDS = frozenset({"existing_monthly_debt"})
 
 
@@ -35,7 +30,8 @@ def apply_what_if(profile: AdviceProfile, changes: dict) -> AdviceProfile:
     - Khóa `*_delta` cộng vào giá trị hiện có. Hồ sơ chưa có giá trị gốc thì báo lỗi, vì "thêm 20 triệu"
       không có nghĩa khi chưa biết thu nhập; riêng nợ khác coi như 0.
     - `own_capital_delta` (thêm vốn tự có) giảm số tiền vay đúng bằng phần vốn thêm, trừ khi khách nêu luôn
-      số tiền vay mới: thêm vốn mà vẫn vay như cũ thì tiền trả mỗi tháng không đổi.
+      số tiền vay mới: thêm vốn mà vẫn vay như cũ thì tiền trả mỗi tháng không đổi. Hồ sơ chưa có vốn tự có
+      thì chỉ giảm số tiền vay, vốn tự có vẫn để trống.
     """
     if not changes:
         raise ValueError("Phương án cần ít nhất một thay đổi")
@@ -56,17 +52,18 @@ def apply_what_if(profile: AdviceProfile, changes: dict) -> AdviceProfile:
         if isinstance(delta, bool) or not isinstance(delta, int):
             raise ValueError(f"{key} phải là số nguyên")
         current = getattr(profile, field)
-        if current is None:
-            if field not in _ZERO_DEFAULT_FIELDS:
-                raise ValueError(f"Chưa có {field} gốc để cộng thêm")
-            current = 0
-        values[field] = current + delta
+        if current is None and key == "own_capital_delta":
+            pass  # Chưa biết vốn tự có: "thêm 500 triệu vốn" vẫn có nghĩa là vay ít đi 500 triệu (xử lý dưới).
+        elif current is None and field not in _ZERO_DEFAULT_FIELDS:
+            raise ValueError(f"Chưa có {field} gốc để cộng thêm")
+        else:
+            values[field] = (current or 0) + delta
         if key == "own_capital_delta" and "amount" not in changes and "amount_delta" not in changes:
             if profile.amount is None:
                 raise ValueError("Chưa có số tiền vay gốc để trừ phần vốn thêm")
             values["amount"] = profile.amount - delta
     # replace() chạy lại __post_init__ nên giá trị ngoài khoảng (vay ≤ 0, quá 35 năm...) báo ValueError.
-    return replace(profile, **values)
+    return replace(profile, **values, pending_what_if=None)
 
 
 def needs_rank(before: AdviceProfile, after: AdviceProfile) -> bool:

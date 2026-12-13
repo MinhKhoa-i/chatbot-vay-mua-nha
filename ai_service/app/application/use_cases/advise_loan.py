@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from dataclasses import asdict, dataclass, fields, replace
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from typing import Any
 
@@ -44,9 +44,9 @@ def render_advice_questions(fields_to_ask: tuple[str, ...], prompts: PromptCatal
 
 def serialize_advice_profile(profile: AdviceProfile) -> dict[str, Any]:
     return {
-        f.name: float(v) if isinstance(v, Decimal) else v
-        for f in fields(profile)
-        if f.name != "status" and (v := getattr(profile, f.name)) is not None
+        name: float(v) if isinstance(v, Decimal) else v
+        for name, v in profile.assessment_values().items()
+        if v is not None
     }
 
 
@@ -102,6 +102,8 @@ class AdviseUseCase:
     async def execute(
         self, text: str, profile: AdviceProfile, *, history: tuple[tuple[str, str], ...] = (),
     ) -> AdviceTurn:
+        # Nhập trễ: advice_what_if -> advice_numbers -> advise_loan (ADVICE_FIELD_LABELS) tạo vòng nhập.
+        from app.application.use_cases.advice_what_if import apply_what_if
         try:
             async with asyncio.timeout(10):
                 extraction = await self._extractor.extract(text, profile, history=history)
@@ -111,21 +113,25 @@ class AdviseUseCase:
             return AdviceTurn("", profile, handled=False)
         if extraction.action == "cancel":
             return AdviceTurn(self._prompts.get(PromptName.ADVICE_CANCELLED), AdviceProfile())
-        updated = profile.updated(extraction.updates)
+        if extraction.action == "accept_what_if":
+            if profile.pending_what_if is None:
+                return AdviceTurn(self._prompts.get(PromptName.ADVICE_WHAT_IF_NONE), profile)
+            # Khách chốt phương án: hồ sơ gốc nhận các thay đổi đang chờ, rồi tư vấn lại đầy đủ.
+            updated = replace(apply_what_if(profile, profile.pending_what_if), status="collecting")
+        elif extraction.action == "what_if":
+            if profile.ready and profile.status != "idle":
+                return await self._what_if(profile, extraction.updates)
+            # Chưa tư vấn lần nào: "nếu vay 25 năm" chỉ là thông tin hồ sơ.
+            try:
+                updated = replace(apply_what_if(profile, extraction.updates), status="collecting")
+            except ValueError:
+                updated = replace(profile, status="collecting")
+        else:
+            updated = profile.updated(extraction.updates)
         if not updated.ready:
             return AdviceTurn(render_advice_questions(updated.next_questions(), self._prompts), updated)
 
-        advice_input = self._build_advice_input(updated)
-        if updated.rate is not None:
-            advice_result, rank_result = await asyncio.gather(
-                self._call_advise(advice_input),
-                self._call_rank(self._build_rank_request(updated, updated.rate)),
-            )
-        else:
-            advice_result = await self._call_advise(advice_input)
-            echoed_rate = advice_result.payload.get("input", {}).get("rate")
-            assumed_rate = None if echoed_rate is None else Decimal(str(echoed_rate))
-            rank_result = await self._call_rank(self._build_rank_request(updated, assumed_rate))
+        advice_result, rank_result = await self._advise_and_rank(updated)
 
         bank_codes = tuple(bank.id for bank in rank_result.ranked) if rank_result is not None else ()
         grounded = await self._retrieve(text, advice_result.reasons, bank_codes)
@@ -153,9 +159,51 @@ class AdviseUseCase:
             grounded=grounded, follow_up_question=follow_up_question,
         )
 
+    async def _advise_and_rank(self, profile: AdviceProfile) -> tuple[LoanAdviceResult, BankRankResult | None]:
+        advice_input = self._build_advice_input(profile)
+        if profile.rate is not None:
+            return await asyncio.gather(
+                self._call_advise(advice_input),
+                self._call_rank(self._build_rank_request(profile, profile.rate)),
+            )
+        advice_result = await self._call_advise(advice_input)
+        echoed_rate = advice_result.payload.get("input", {}).get("rate")
+        assumed_rate = None if echoed_rate is None else Decimal(str(echoed_rate))
+        return advice_result, await self._call_rank(self._build_rank_request(profile, assumed_rate))
+
+    async def _what_if(self, profile: AdviceProfile, changes: dict) -> AdviceTurn:
+        """So sánh trước / sau trên bản sao hồ sơ; hồ sơ gốc chỉ ghi nhớ thay đổi đang chờ chốt."""
+        from app.application.use_cases.advice_what_if import apply_what_if, render_what_if
+
+        try:
+            candidate = apply_what_if(profile, changes)
+        except ValueError:
+            logger.info("ADVICE_WHAT_IF_INVALID")
+            return AdviceTurn(self._prompts.get(PromptName.ADVICE_WHAT_IF_INVALID), profile)
+        before, (after, rank_result) = await asyncio.gather(
+            self._call_advise(self._build_advice_input(profile)),
+            self._advise_and_rank(candidate),
+        )
+        top_ranked = (
+            [serialize_ranked_bank(b) for b in rank_result.ranked[:_TOP_RANKED_BANKS]]
+            if rank_result is not None else []
+        )
+        advice_payload: dict[str, Any] = {
+            **after.payload,
+            "profile": serialize_advice_profile(candidate),
+            "ranked_banks": top_ranked,
+            "what_if": {
+                "changes": {k: float(v) if isinstance(v, Decimal) else v for k, v in changes.items()},
+                "before_profile": serialize_advice_profile(profile),
+            },
+        }
+        # Mọi số trong bảng do code điền từ hai kết quả /api/advise, nên không qua LLM.
+        answer = render_what_if(before.payload, after.payload, self._prompts)
+        return AdviceTurn(answer, replace(profile, pending_what_if=dict(changes)), advice=advice_payload)
+
     @staticmethod
     def _build_advice_input(profile: AdviceProfile) -> LoanAdviceInput:
-        values = {f.name: getattr(profile, f.name) for f in fields(profile) if f.name != "status"}
+        values = profile.assessment_values()
         if not (profile.promo_rate is not None and bool(profile.promo_duration_months)):
             values["promo_rate"], values["promo_duration_months"] = None, 0
         return LoanAdviceInput(**values)

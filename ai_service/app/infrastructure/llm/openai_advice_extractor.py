@@ -8,6 +8,8 @@ from openai import APIError, AsyncOpenAI
 from app.domain.entities.advice_profile import (
     ADVICE_FIELDS,
     MAX_VND_AMOUNT,
+    WHAT_IF_DELTA_FIELDS,
+    WHAT_IF_KEYS,
     AdviceExtraction,
     AdviceProfile,
 )
@@ -51,7 +53,9 @@ class OpenAIAdviceExtractor:
         instruction = self._prompts.get(PromptName.ADVICE_EXTRACTION)
         started_at = perf_counter()
         response = None
-        user_payload: dict = {"profile": asdict(profile), "message": text}
+        stored = asdict(profile)
+        stored.pop("pending_what_if", None)
+        user_payload: dict = {"profile": stored, "message": text}
         recent_history = [
             {"role": role, "content": content[:1_000]}
             for role, content in history[-6:]
@@ -107,7 +111,10 @@ class OpenAIAdviceExtractor:
                 raise ValueError("Invalid advice updates")
             updates = dict(payload["updates"])
             action = payload["action"]
-            if action == "update":
+            if action == "what_if":
+                if not set(updates) <= WHAT_IF_KEYS or any(value is None for value in updates.values()):
+                    raise ValueError("Invalid what-if changes")
+            elif action == "update":
                 for name, value in tuple(updates.items()):
                     if name not in ADVICE_FIELDS:
                         raise ValueError("Unknown advice field")
@@ -118,7 +125,7 @@ class OpenAIAdviceExtractor:
                             raise ValueError("Null update is not allowed")
             else:
                 updates = {name: value for name, value in updates.items() if value is not None}
-            for name in _INT_FIELDS:
+            for name in _INT_FIELDS | WHAT_IF_DELTA_FIELDS.keys():
                 if name in updates and isinstance(updates[name], Decimal):
                     value = updates[name]
                     if not value.is_finite() or abs(value) > MAX_VND_AMOUNT or value != value.to_integral_value():

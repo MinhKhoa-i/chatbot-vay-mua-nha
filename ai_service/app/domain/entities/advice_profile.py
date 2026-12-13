@@ -6,7 +6,7 @@ from typing import Literal
 from app.domain.entities.estimate_session import _check_rate, _is_int
 from app.domain.entities.loan_estimate import REPAYMENT_METHODS
 
-AdviceAction = Literal["update", "cancel", "unrelated"]
+AdviceAction = Literal["update", "cancel", "unrelated", "what_if", "accept_what_if"]
 AdviceStatus = Literal["idle", "collecting", "advised"]
 INCOME_TYPES = frozenset({"luong_on_dinh", "kinh_doanh", "khong_deu"})
 ADVICE_FIELDS = frozenset({
@@ -14,6 +14,16 @@ ADVICE_FIELDS = frozenset({
     "monthly_income", "monthly_expenses", "property_value", "own_capital",
     "existing_monthly_debt", "dependents", "age", "income_type", "preferred_bank",
 })
+# Phương án "nếu… thì sao" (#114): khóa *_delta -> trường được cộng thêm (số âm là giảm); code cộng, LLM chỉ trích.
+WHAT_IF_DELTA_FIELDS = {
+    "amount_delta": "amount",
+    "years_delta": "years",
+    "monthly_income_delta": "monthly_income",
+    "monthly_expenses_delta": "monthly_expenses",
+    "existing_monthly_debt_delta": "existing_monthly_debt",
+    "own_capital_delta": "own_capital",
+}
+WHAT_IF_KEYS = ADVICE_FIELDS | frozenset(WHAT_IF_DELTA_FIELDS)
 MAX_VND_AMOUNT = 10**15
 MAX_RATE_PERCENT = Decimal("100")
 MAX_PROMO_MONTHS = 420
@@ -29,6 +39,18 @@ def _check_int(value, name: str, *, min_value: int, max_value: int | None = None
     if not _is_int(value) or value < min_value or (max_value is not None and value > max_value):
         bound = f"from {min_value} through {max_value}" if max_value is not None else f">= {min_value}"
         raise ValueError(f"{name} must be an integer {bound}")
+
+
+def _check_what_if_changes(changes) -> None:
+    if not isinstance(changes, dict) or not changes:
+        raise ValueError("What-if changes must be a non-empty object")
+    if not set(changes) <= WHAT_IF_KEYS:
+        raise ValueError("Unknown what-if field")
+    if any(value is None for value in changes.values()):
+        raise ValueError("What-if changes must contain explicit values")
+    for key in WHAT_IF_DELTA_FIELDS:
+        if key in changes and (not _is_int(changes[key]) or abs(changes[key]) > MAX_VND_AMOUNT):
+            raise ValueError(f"{key} must be an integer")
 
 
 def _check_bounded_rate(value, name: str) -> None:
@@ -58,6 +80,9 @@ class AdviceProfile:
     age: int | None = None
     income_type: str | None = None
     preferred_bank: str | None = None
+    # Thay đổi của phương án what-if gần nhất, chờ khách nói "lấy phương án này" (#114). Không gửi backend.
+    # Chỉ có khi hồ sơ đã được đánh giá (đủ số tiền, thời hạn và không ở trạng thái idle).
+    pending_what_if: dict | None = None
     status: AdviceStatus = "idle"
 
     def __post_init__(self) -> None:
@@ -91,6 +116,10 @@ class AdviceProfile:
             raise ValueError("Invalid advice status")
         if self.status == "advised" and not self.ready:
             raise ValueError("Advice profile requires amount and years when advised")
+        if self.pending_what_if is not None:
+            _check_what_if_changes(self.pending_what_if)
+            if self.status == "idle" or not self.ready:
+                raise ValueError("pending_what_if requires an assessed profile")
 
     @property
     def active(self) -> bool:
@@ -112,7 +141,11 @@ class AdviceProfile:
             and self.promo_duration_months == 0
         ):
             values["promo_duration_months"] = None
-        return replace(self, **values, status="collecting")
+        return replace(self, **values, pending_what_if=None, status="collecting")
+
+    def assessment_values(self) -> dict:
+        """Các trường hồ sơ gửi /api/advise (bỏ trạng thái và phương án what-if đang chờ)."""
+        return {name: getattr(self, name) for name in sorted(ADVICE_FIELDS)}
 
     def next_questions(self) -> tuple[str, ...]:
         if not self.ready:
@@ -130,10 +163,13 @@ class AdviceExtraction:
     updates: dict
 
     def __post_init__(self) -> None:
-        if self.action not in {"update", "cancel", "unrelated"}:
+        if self.action not in {"update", "cancel", "unrelated", "what_if", "accept_what_if"}:
             raise ValueError("Unknown advice extraction action")
+        if self.action == "what_if":
+            _check_what_if_changes(self.updates)
+            return
         if self.action != "update" and self.updates:
-            raise ValueError("Only update actions may modify advice fields")
+            raise ValueError("Only update and what_if actions may carry changes")
         if any(value is None for value in self.updates.values()):
             raise ValueError("Advice updates must contain explicit values")
         AdviceProfile().updated(self.updates)

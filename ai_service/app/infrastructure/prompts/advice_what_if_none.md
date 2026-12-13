@@ -1,0 +1,1 @@
+Hiện chưa có phương án "nếu… thì sao" nào để áp dụng. Bạn hỏi thử một phương án trước, ví dụ "nếu vay 25 năm thì sao" hoặc "nếu có thêm 500 triệu vốn", rồi nói "lấy phương án này" nếu muốn dùng cho các lần tư vấn sau.

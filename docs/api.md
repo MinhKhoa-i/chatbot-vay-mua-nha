@@ -89,6 +89,12 @@ Trả về:
 - `profile`: các trường khách **đã nói** trong cuộc trò chuyện (cùng tên với request của mục 3.6), để giao diện hiện "Thông tin bạn đã cung cấp" và nút sửa;
 - `ranked_banks`: tối đa 3 phần tử đầu của `ranked` từ `POST /api/banks/rank` (mục 3.5, giữ nguyên các trường), `[]` nếu không xếp hạng được.
 
+Khi khách hỏi "nếu… thì sao" sau khi đã được tư vấn (#114), `advice` là kết quả của **phương án mới** (bản sao hồ sơ đã áp thay đổi; `profile` là hồ sơ của phương án đó) và có thêm `what_if`:
+- `what_if.changes`: thay đổi khách nêu, cùng tên trường với request mục 3.6, hoặc khóa `*_delta` cho số cộng thêm (`amount_delta`, `years_delta`, `monthly_income_delta`, `monthly_expenses_delta`, `existing_monthly_debt_delta`, `own_capital_delta`; số âm là giảm);
+- `what_if.before_profile`: hồ sơ hiện tại (chưa đổi). Hồ sơ lưu trong cuộc trò chuyện chỉ đổi khi khách nói "lấy phương án này"; lượt đó trả `advice` bình thường, không có `what_if`.
+
+`reply` của lượt "nếu… thì sao" là bảng trước / sau do code điền từ hai kết quả `/api/advise`. Các lượt khác không có trường `what_if`.
+
 Backend kiểm tra `advice` trước khi trả (mục 5): thiếu `input`, `rating` hoặc `rate_scenarios`, hay `rating` không thuộc 4 giá trị cho phép thì trả `advice: null`, vẫn trả `reply`. Backend **không** tính lại `advice`. Frontend hiện số đúng như nhận được, không tự tính.
 
 **Hiện trạng:** đã đặt biến môi trường `AI_SERVICE_URL` thì backend hỏi `ai_service` theo mục 5 và trả `estimate` lấy từ event `done`; chưa đặt thì trả một câu cố định (dữ liệu mẫu), `estimate: null`, `advice: null`.
