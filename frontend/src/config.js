@@ -7,7 +7,10 @@ export const DATA_UPDATED = "2026-10-31"; // ngày cập nhật dữ liệu mặ
 export const CHAT_TIMEOUT_MS = 120_000;
 export const FEATURES = { attach: false }; // bật khi backend hỗ trợ tải tài liệu
 
+export const ADVICE_SUGGESTION = "Mình muốn vay 3 tỷ trong 20 năm, cho mình lời khuyên";
+
 export const SUGGESTIONS = [
+  { icon: "chat", text: ADVICE_SUGGESTION, wide: true }, // luồng tư vấn (issue #115), chiếm 2 cột
   { icon: "house", text: "Tôi muốn tìm hiểu vay mua nhà" },
   { icon: "calc", text: "Tính khoản vay cho tôi", form: true }, // mở form nhập thông tin thay vì gửi tin nhắn
   { icon: "bars", text: "So sánh lãi suất ngân hàng" },

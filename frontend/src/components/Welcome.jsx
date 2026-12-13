@@ -13,9 +13,9 @@ export default function Welcome({ onPick, onForm, children }) {
             <span className="block text-faint">Bạn cần hỗ trợ gì hôm nay?</span>
           </h1>
         </div>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {SUGGESTIONS.map((s) => (
-            <li key={s.text}>
+            <li key={s.text} className={s.wide ? "col-span-2" : undefined}>
               <button onClick={() => (s.form ? onForm() : onPick(s.text))}
                 className="flex h-[120px] w-full flex-col justify-between rounded-2xl border border-line bg-white p-4 text-left shadow-[0_3px_10px_rgba(20,30,20,0.05)] transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-brand">
                 <Icon name={s.icon} size={18} strokeWidth={1.5} className="text-faint" />

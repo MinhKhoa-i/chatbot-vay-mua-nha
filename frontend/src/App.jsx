@@ -57,7 +57,7 @@ export default function App() {
     setPendingId(id);
     try {
       const r = await getReply({ message: text, sessionId: id });
-      push(id, { role: "bot", text: r.reply, estimate: r.estimate, updatedAt: r.updated_at });
+      push(id, { role: "bot", text: r.reply, estimate: r.estimate, advice: r.advice, updatedAt: r.updated_at });
     } catch (err) {
       const code = err?.code ?? "UNKNOWN";
       const [title, detail] = errorInfo(code);
@@ -107,6 +107,9 @@ export default function App() {
   const inChat = view === "chat" && active !== null;
   const askFromForm = (text) => { setFormOpen(false); setView("chat"); send(text, !inChat); };
   const openDialog = (name) => { setMenu(false); setDialog(name); };
+  // Chip "Còn thiếu" trên thẻ tư vấn: điền sẵn câu vào ô chat để khách gõ tiếp số của mình
+  const fill = (text) => { setDraft(text); requestAnimationFrame(() => document.getElementById("msg")?.focus()); };
+  const askFromHome = (text) => { setView("chat"); send(text, true); };
   const clearAll = () => {
     setConvos([]); setActiveId(null); setPendingId(null); setDraft(""); setMenu(false); setDialog(null);
     clearSettings(); setSettings(DEFAULT_SETTINGS); setLoanForm(emptyForm(DEFAULT_SETTINGS));
@@ -132,7 +135,7 @@ export default function App() {
     </>
   );
 
-  if (view === "home") return <><Home onChat={() => setView("chat")} onForm={() => openForm()} />{dialogs}</>;
+  if (view === "home") return <><Home onChat={() => setView("chat")} onForm={() => openForm()} onAsk={askFromHome} />{dialogs}</>;
 
   const composer = <Composer value={draft} onChange={setDraft} onSend={() => send(draft)} disabled={loading} />;
 
@@ -173,7 +176,7 @@ export default function App() {
           {active ? (
             <>
               <Messages messages={active.messages} loading={loading} onRate={rate} onRegenerate={regenerate}
-                onAsk={send} onAdjust={openForm} />
+                onAsk={send} onAdjust={openForm} onFill={fill} />
               <div className="px-4 pb-5 pt-2 sm:px-8 sm:pb-6">{composer}</div>
             </>
           ) : (
