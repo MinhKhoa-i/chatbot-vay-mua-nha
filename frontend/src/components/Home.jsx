@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DATA_UPDATED } from "../config.js";
+import { ADVICE_SUGGESTION, DATA_UPDATED } from "../config.js";
 import { getBanks } from "../lib/api.js";
 import { DEFAULT_RATE, fmtDate, schedule, shortVnd, vnd } from "../lib/loan.js";
 import { Icon, Orb } from "./icons.jsx";
@@ -103,7 +103,7 @@ function BankCard({ bank }) {
   );
 }
 
-export default function Home({ onChat, onForm }) {
+export default function Home({ onChat, onForm, onAsk }) {
   const [banks, setBanks] = useState(null);
   const [banksError, setBanksError] = useState(false);
 
@@ -160,6 +160,14 @@ export default function Home({ onChat, onForm }) {
                 <Icon name="calc" size={18} strokeWidth={1.6} /> Nhập thông tin khoản vay
               </SecondaryButton>
             </div>
+            {onAsk && (
+              <p className="text-sm text-muted">
+                Thử hỏi:{" "}
+                <button type="button" onClick={() => onAsk(ADVICE_SUGGESTION)} className="text-left font-medium text-ink underline underline-offset-4 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
+                  “{ADVICE_SUGGESTION}”
+                </button>
+              </p>
+            )}
             <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted">
               {["Không cần họ tên, số CCCD", "Không lưu lại dữ liệu bạn nhập", "Số liệu kèm ngày cập nhật"].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><Icon name="check" size={15} strokeWidth={2} className="text-brand" />{t}</li>

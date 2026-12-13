@@ -1,5 +1,5 @@
 import { API_URL, CHAT_TIMEOUT_MS, DATA_UPDATED, USE_MOCK } from "../config.js";
-import { ltv, maxLoan, prepayFee, schedule } from "./loan.js";
+import { ltv, maxLoan, prepayFee, schedule, shortVnd, vnd } from "./loan.js";
 
 // Lỗi có câu tiếng Việt để hiện thẳng cho người dùng (422 từ backend hoặc kiểm tra ở mock)
 export class ApiError extends Error {}
@@ -23,7 +23,8 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* Hợp đồng API (khớp docs/api.md, mục 3.2):
    POST {API_URL}/api/chat  { message, session_id }
-   ->   { reply, updated_at, estimate?: { amount, years, rate, method?, monthly_payment?, total_interest? } }
+   ->   { reply, updated_at, estimate?: { amount, years, rate, method?, monthly_payment?, total_interest? },
+          advice?: kết quả /api/advise (mục 3.6) kèm profile, ranked_banks }
    Thiếu monthly_payment thì EstimateCard gọi estimateLoan() để backend tính. */
 export async function getReply({ message, sessionId }) {
   if (!USE_MOCK) {
@@ -180,7 +181,38 @@ const RULES = [
   [/so sánh|ngân hàng/i, "Tính năng so sánh và gợi ý ngân hàng đang được phát triển. Dữ liệu lãi suất, ưu đãi và hạn mức sẽ kèm ngày cập nhật."],
 ];
 
+// Mock tư vấn (issue #115): trả kết quả thật đã lưu của /api/advise (mock/advice_sample.json, ví dụ mục 3.6),
+// không chép công thức sang JS. Câu chưa nói thu nhập thì bỏ các phần cần thu nhập (để null/rỗng như server
+// làm khi thiếu monthly_income) để thẻ hiện "Chưa đủ thông tin" và chip "Còn thiếu"; không tính số mới.
+async function mockAdvice(message) {
+  const { default: sample } = await import("./mock/advice_sample.json");
+  const advice = structuredClone(sample);
+  if (/thu nhập/i.test(message)) {
+    const { input, rate_scenarios: [base], residual_monthly: residual } = advice;
+    const reply = `Với thu nhập ${shortVnd(input.monthly_income)} và chi tiêu ${shortVnd(input.monthly_expenses)} mỗi tháng, `
+      + `khoản vay ${shortVnd(input.amount)} trong ${input.years} năm đang ở mức rủi ro cao: tiền trả chiếm `
+      + `${String(base.dti_percent).replace(".", ",")}% thu nhập và mỗi tháng thiếu ${vnd(-residual)}. `
+      + "Xem chi tiết và phương án nhẹ hơn ở thẻ bên dưới.";
+    return { reply, updated_at: advice.updated_at, advice };
+  }
+  advice.rating = "chua_du_thong_tin";
+  advice.reasons = [];
+  advice.rate_scenarios = advice.rate_scenarios.map((s) => ({ ...s, dti_percent: null }));
+  advice.income_scenarios = [];
+  advice.residual_monthly = null;
+  advice.emergency_fund = { ...advice.emergency_fund, amount: null };
+  advice.alternatives = advice.alternatives
+    .filter((a) => a.code === "keo_dai_thoi_han" || a.code === "tra_goc_deu")
+    .map((a) => ({ ...a, dti_percent: null }));
+  advice.missing_fields = ["monthly_income", "monthly_expenses", "dependents"];
+  advice.profile = { amount: advice.profile.amount, years: advice.profile.years };
+  const reply = `Mình cần biết thu nhập hằng tháng để đánh giá khoản vay ${shortVnd(advice.input.amount)} trong `
+    + `${advice.input.years} năm có vừa sức không. Bạn cho mình biết thu nhập và chi tiêu hằng tháng nhé.`;
+  return { reply, updated_at: advice.updated_at, advice };
+}
+
 function mockReply(message) {
+  if (/lời khuyên|có nên vay|thu nhập hằng tháng của tôi/i.test(message)) return mockAdvice(message);
   const loan = parseLoan(message);
   if (loan) {
     const t = loan.amount >= 1e9 ? `${loan.amount / 1e9} tỷ`.replace(".", ",") : `${loan.amount / 1e6} triệu`;

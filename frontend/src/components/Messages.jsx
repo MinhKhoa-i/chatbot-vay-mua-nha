@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import { ApiError, estimateLoan } from "../lib/api.js";
 import { DEFAULT_RATE, afterGracePayment, fmtDate, paymentHeading, peakPayment, vnd } from "../lib/loan.js";
 import { Icon, Orb } from "./icons.jsx";
+import AdviceCard from "./AdviceCard.jsx";
 
 const hasNumbers = (e) => e.monthly_payment != null && e.total_interest != null;
 
@@ -212,7 +213,7 @@ function ErrorCard({ m, canRetry, onRetry }) {
   );
 }
 
-export default function Messages({ messages, loading, onRate, onRegenerate, onAsk, onAdjust }) {
+export default function Messages({ messages, loading, onRate, onRegenerate, onAsk, onAdjust, onFill }) {
   const endRef = useRef(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [messages.length, loading]);
   const last = messages.length - 1;
@@ -233,6 +234,7 @@ export default function Messages({ messages, loading, onRate, onRegenerate, onAs
                 {m.estimate && (
                   <EstimateCard estimate={m.estimate} onCompare={() => onAsk("So sánh lãi suất ngân hàng")} onAdjust={() => onAdjust(m.estimate)} />
                 )}
+                {m.advice && <AdviceCard advice={m.advice} onFill={onFill} />}
                 {i === last && !loading && !m.error && (
                   <Tools text={m.text} rating={m.rating} onRate={(v) => onRate(m.id, v)} onRegenerate={onRegenerate} />
                 )}
