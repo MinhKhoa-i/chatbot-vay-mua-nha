@@ -449,7 +449,7 @@ export default function LoanForm({ values: v, onChange, onClose, onAsk, askLabel
         <div>
           <h2 id="loan-title" className="text-lg font-medium leading-tight sm:text-xl">Công cụ tính khoản vay</h2>
           <p className="mt-1 text-[13px] leading-snug text-muted">
-            Kết quả tính bằng công thức, không do AI suy đoán. Chỉ cần số tiền vay và thời hạn, các mục khác có thể bỏ trống.
+            Kết quả tính bằng công thức, không do AI suy đoán. Thông tin chỉ mang tính tham khảo, vui lòng xác nhận trực tiếp với ngân hàng.
           </p>
         </div>
         <button type="button" onClick={onClose} aria-label="Đóng công cụ tính khoản vay" className="grid size-11 shrink-0 sm:size-9 place-items-center rounded-full border border-line text-muted hover:bg-soft focus-visible:outline-2 focus-visible:outline-brand">
@@ -559,7 +559,7 @@ export default function LoanForm({ values: v, onChange, onClose, onAsk, askLabel
         <button type="button" onClick={reset} className="text-sm font-medium underline max-sm:min-h-11 underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand">
           Nhập lại
         </button>
-        <p className="text-xs text-muted sm:ml-auto">Thông tin không được lưu lại.</p>
+        <p className="text-xs text-muted sm:ml-auto">Chỉ cần số tiền vay và thời hạn. Không cần nhập họ tên, số CCCD hay số tài khoản; thông tin không được lưu lại.</p>
       </div>
       </div>
 
