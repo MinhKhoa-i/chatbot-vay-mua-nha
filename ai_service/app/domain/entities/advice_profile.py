@@ -25,6 +25,7 @@ WHAT_IF_DELTA_FIELDS = {
 }
 WHAT_IF_KEYS = ADVICE_FIELDS | frozenset(WHAT_IF_DELTA_FIELDS)
 MAX_VND_AMOUNT = 10**15
+MAX_REQUESTED_SCENARIOS = 3
 MAX_RATE_PERCENT = Decimal("100")
 MAX_PROMO_MONTHS = 420
 _BANK_ID_PATTERN = re.compile(r"^[a-z0-9_-]{1,32}$")
@@ -161,10 +162,19 @@ class AdviceProfile:
 class AdviceExtraction:
     action: AdviceAction
     updates: dict
+    # Kịch bản khách nhờ thử ngay trong câu tư vấn ("tính thêm lãi 12%", "nếu chỉ vay 1,2 tỷ"), cùng dạng
+    # thay đổi với what_if; chỉ đi kèm action update (#118).
+    scenarios: tuple = ()
 
     def __post_init__(self) -> None:
         if self.action not in {"update", "cancel", "unrelated", "what_if", "accept_what_if"}:
             raise ValueError("Unknown advice extraction action")
+        if not isinstance(self.scenarios, tuple) or len(self.scenarios) > MAX_REQUESTED_SCENARIOS:
+            raise ValueError("Too many requested scenarios")
+        if self.scenarios and self.action != "update":
+            raise ValueError("Only update actions may carry requested scenarios")
+        for changes in self.scenarios:
+            _check_what_if_changes(changes)
         if self.action == "what_if":
             _check_what_if_changes(self.updates)
             return

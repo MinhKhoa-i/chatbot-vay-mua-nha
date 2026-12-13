@@ -7,6 +7,7 @@ from openai import APIError, AsyncOpenAI
 
 from app.domain.entities.advice_profile import (
     ADVICE_FIELDS,
+    MAX_REQUESTED_SCENARIOS,
     MAX_VND_AMOUNT,
     WHAT_IF_DELTA_FIELDS,
     WHAT_IF_KEYS,
@@ -23,6 +24,27 @@ _INT_FIELDS = frozenset({
     "amount", "years", "promo_duration_months", "monthly_income", "monthly_expenses",
     "property_value", "own_capital", "existing_monthly_debt", "dependents", "age",
 })
+
+
+def _normalize_changes(item) -> dict:
+    """Một kịch bản khách nhờ thử: cùng khóa và kiểu như what_if (số nguyên VND/năm, lãi là Decimal)."""
+    if not isinstance(item, dict) or not item or not set(item) <= WHAT_IF_KEYS:
+        raise ValueError("Invalid requested scenario")
+    changes = {}
+    for name, value in item.items():
+        if value is None or isinstance(value, bool):
+            raise ValueError("Invalid requested scenario value")
+        if name in _INT_FIELDS or name in WHAT_IF_DELTA_FIELDS:
+            number = Decimal(str(value))
+            if not number.is_finite() or abs(number) > MAX_VND_AMOUNT or number != number.to_integral_value():
+                raise ValueError(f"Invalid integer field: {name}")
+            value = int(number)
+        elif name in ("rate", "promo_rate"):
+            if isinstance(value, str):
+                raise ValueError(f"Invalid {name}")
+            value = Decimal(str(value))
+        changes[name] = value
+    return changes
 
 
 class OpenAIAdviceExtractor:
@@ -105,8 +127,11 @@ class OpenAIAdviceExtractor:
     ) -> AdviceExtraction:
         try:
             payload = json.loads(content, parse_float=Decimal) if content else None
-            if not isinstance(payload, dict) or set(payload) != {"action", "updates"}:
+            if not isinstance(payload, dict) or set(payload) - {"scenarios"} != {"action", "updates"}:
                 raise ValueError("Invalid advice extraction object")
+            raw_scenarios = payload.get("scenarios") or []
+            if not isinstance(raw_scenarios, list):
+                raise ValueError("Invalid requested scenarios")
             if not isinstance(payload["updates"], dict):
                 raise ValueError("Invalid advice updates")
             updates = dict(payload["updates"])
@@ -138,7 +163,16 @@ class OpenAIAdviceExtractor:
                     updates[name] = Decimal(str(updates[name]))
             if "preferred_bank" in updates and isinstance(updates["preferred_bank"], str):
                 updates["preferred_bank"] = updates["preferred_bank"].strip().lower()
-            extraction = AdviceExtraction(action, updates)
+            scenarios = []
+            for item in raw_scenarios if action == "update" else ():
+                try:  # kịch bản phụ sai dạng thì bỏ, không làm hỏng cả lượt tư vấn
+                    changes = _normalize_changes(item)
+                    AdviceExtraction("what_if", changes)  # cùng luật kiểm tra với "nếu… thì sao"
+                    scenarios.append(changes)
+                except (ValueError, ArithmeticError):
+                    continue
+            scenarios = tuple(scenarios[:MAX_REQUESTED_SCENARIOS])
+            extraction = AdviceExtraction(action, updates, scenarios)
             if profile is not None and extraction.action == "update":
                 profile.updated(updates)
             return extraction

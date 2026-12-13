@@ -185,3 +185,68 @@ def test_extractor_parses_what_if_deltas_as_integers_and_rejects_unknown_keys():
     ):
         with pytest.raises(AdviceExtractionError):
             OpenAIAdviceExtractor._parse(bad)
+
+
+async def test_requested_scenarios_in_same_message_are_computed_by_backend_and_given_to_llm():
+    """Issue #118: "tư vấn giúp, tính thêm trường hợp 25 năm" → kịch bản tính bằng /api/advise, không để LLM tự tính."""
+    use_case, repository, advisor, _ = _use_case(
+        AdviceExtraction("update", dict(FULL_PROFILE), scenarios=({"years": 25}, {"years_delta": 30})),
+    )
+    done = await _ask(use_case, uuid4(), "Vay 3 tỷ 20 năm, thu nhập 40 triệu có ổn không? Tính thêm trường hợp 25 năm")
+    # Hồ sơ gốc + một kịch bản hợp lệ (20 + 30 = 50 năm vượt giới hạn nên bị bỏ qua).
+    assert sorted(call.years for call in advisor.calls) == [20, 25]
+    assert repository.advice_profile.years == 20
+    assert "kich_ban_khach_hoi" not in done["advice"]
+    assert "kich_ban_khach_hoi" in use_case._completion.knowledge_context
+
+
+async def test_requested_scenario_numbers_pass_the_number_guard():
+    from app.application.use_cases.advice_numbers import advice_numbers_match
+    from app.domain.entities.advice_profile import AdviceProfile
+
+    use_case, _, _, _ = _use_case(AdviceExtraction("update", dict(FULL_PROFILE), scenarios=({"years": 25},)))
+    turn = await use_case._advice.execute("tư vấn", AdviceProfile())
+    requested = turn.facts["kich_ban_khach_hoi"]
+    assert requested[0]["thay_doi"] == {"years": 25}
+    assert requested[0]["input"]["years"] == 25
+    expected = _fixture("advice_after_25_nam")["rate_scenarios"][0]
+    assert requested[0]["first_payment"] == expected["first_payment"]
+    assert requested[0]["dti_percent"] == expected["dti_percent"]
+    assert {alt["code"] for alt in requested[0]["phuong_an_thay_the"]} <= {"tra_goc_deu", "keo_dai_thoi_han"}
+    assert requested[0]["phuong_an_thay_the"]
+    assert advice_numbers_match("Nếu vay 25 năm, tháng đầu trả 27.261.022 đ.", turn.facts)
+    assert not advice_numbers_match("Nếu vay 25 năm, tháng đầu trả 21.123.456 đ.", turn.facts)
+
+
+def test_extractor_parses_requested_scenarios_and_skips_invalid_ones():
+    parsed = OpenAIAdviceExtractor._parse(
+        '{"action":"update","updates":{"amount":1200000000,"years":20},'
+        '"scenarios":[{"rate":12},{"amount_delta":"abc"},{"years":35},{"luong_vo":1},'
+        '{"method":"reducing_balance","rate":12}]}'
+    )
+    assert parsed.updates == {"amount": 1_200_000_000, "years": 20}
+    assert parsed.scenarios == ({"rate": Decimal("12")}, {"years": 35}, {"method": "reducing_balance", "rate": Decimal("12")})
+    assert OpenAIAdviceExtractor._parse('{"action":"update","updates":{}}').scenarios == ()
+
+
+def test_user_range_numbers_take_the_unit_of_the_second_number():
+    from app.application.use_cases.advice_numbers import user_numbers
+
+    numbers = user_numbers("Nếu thu nhập giảm từ 35 xuống 20 triệu thì sao?")
+    assert Decimal(35_000_000) in numbers and Decimal(20_000_000) in numbers
+
+
+async def test_amount_is_derived_by_code_from_price_minus_own_capital_when_not_stated():
+    profile = {key: value for key, value in FULL_PROFILE.items() if key != "amount"}
+    use_case, repository, advisor, _ = _use_case(AdviceExtraction("update", profile))
+    await _ask(use_case, uuid4(), "Mua nhà 4,5 tỷ, có sẵn 1,5 tỷ, vay phần còn lại 20 năm, thu nhập 40 triệu")
+    assert advisor.calls[0].amount == 3_000_000_000
+    assert "so_tien_vay_suy_ra" in use_case._completion.knowledge_context
+
+
+async def test_money_extracted_with_wrong_magnitude_is_fixed_to_the_stated_number():
+    profile = dict(FULL_PROFILE, monthly_expenses=120_000)
+    use_case, repository, advisor, _ = _use_case(AdviceExtraction("update", profile))
+    await _ask(use_case, uuid4(), "Vay 3 tỷ 20 năm, thu nhập 40 triệu, chi tiêu 12 triệu, có ổn không?")
+    assert repository.advice_profile.monthly_expenses == 12_000_000
+    assert advisor.calls[0].monthly_expenses == 12_000_000
