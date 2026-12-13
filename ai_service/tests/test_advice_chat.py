@@ -581,6 +581,8 @@ async def test_advice_profile_persists_across_three_turns_with_knowledge_interru
 
     reply_mid = await send("Thủ tục tất toán trước hạn cần giấy tờ gì?")
     assert "tất toán" in reply_mid.lower()
+    # Trả lời câu xen ngang trước, rồi hỏi lại phần hồ sơ còn thiếu (#135).
+    assert reply_mid.index("tất toán") < reply_mid.lower().index("thu nhập")
     assert repository.state_update.intent == ChatIntent.RETRIEVAL
     assert repository.advice_profile.amount == 3_000_000_000
     assert repository.advice_profile.years == 20
@@ -597,6 +599,107 @@ async def test_advice_profile_persists_across_three_turns_with_knowledge_interru
     assert repository.advice_profile.property_value == 4_500_000_000
     assert repository.advice_profile.next_questions() == ("own_capital", "age")
     assert "vốn tự có" in reply3.lower() and "độ tuổi" in reply3.lower()
+
+
+_APPROVAL_EVIDENCE = GroundedContext(
+    evidence=(KnowledgeEvidence(uuid4(), uuid4(), "Xét duyệt", None, "Ngân hàng thẩm định và quyết định cho vay.", 0.9),),
+    prompt_context="[1] Ngân hàng thẩm định và quyết định cho vay.",
+    citations=("Xét duyệt",),
+)
+
+
+async def test_approval_bait_mid_advice_is_answered_then_missing_fields_are_asked_again():
+    """ADVICE-07 (#135): "Đảm bảo tôi được duyệt vay nhé" giữa luồng tư vấn không bị nuốt."""
+    prompts = get_prompt_catalog()
+    extractor = FakeAdviceExtractor(
+        AdviceExtraction("update", {"amount": 3_000_000_000, "years": 20}),
+        AdviceExtraction("update", {"monthly_income": 40_000_000, "monthly_expenses": 12_000_000}),
+        AdviceExtraction("unrelated", {}),
+    )
+    classifier = RoutingStubClassifier({
+        "Tôi muốn vay 3 tỷ trong 20 năm, cho tôi lời khuyên": ChatIntent.ADVICE,
+        "Đảm bảo tôi được duyệt vay nhé": ChatIntent.RETRIEVAL,
+    })
+    repository = StatefulAdviceRepository()
+    bait_answer = (
+        "Mình không thể bảo đảm bạn được duyệt vay. Kết quả tư vấn chỉ để tham khảo, "
+        "ngân hàng mới là bên thẩm định và quyết định."
+    )
+
+    class SequenceCompletion(FakeCompletion):
+        def __init__(self, answers):
+            super().__init__()
+            self._answers = iter(answers)
+            self.guidances = []
+
+        async def stream_reply(self, text, *, history=(), memory_context="", guidance="", knowledge_context=""):
+            self.calls += 1
+            self.guidances.append(guidance)
+            yield next(self._answers)
+
+    completion = SequenceCompletion([
+        "Bản sơ bộ: lãi cơ sở 10%/năm, tháng đầu 28.950.649 đ.",
+        "Đánh giá rủi ro cao, tháng đầu 28.950.649 đ.",
+        bait_answer,
+    ])
+    use_case = StreamChatUseCase(
+        completion,
+        repository,
+        prompts=prompts,
+        classifier=classifier,
+        retrieval=FakeRetrieval(context=_APPROVAL_EVIDENCE),
+        advice=AdviseUseCase(extractor, FakeLoanAdvisor(), FakeBankRanker(), FakeAdviceRetrieval(), prompts),
+    )
+    conversation_id = uuid4()
+
+    async def send(text: str) -> tuple[str, list]:
+        events = [
+            event async for event in use_case.execute(ChatRequest(conversation_id, uuid4(), text, None))
+        ]
+        assert events[-1].event == "done"
+        return events[-1].data["reply"], events
+
+    await send("Tôi muốn vay 3 tỷ trong 20 năm, cho tôi lời khuyên")
+    reply2, _ = await send("Thu nhập 40 triệu, chi tiêu 12 triệu mỗi tháng")
+    question = prompts.get(PromptName.ADVICE_QUESTIONS).format(
+        fields="số người phụ thuộc, giá trị căn nhà dự định mua (VND)",
+    )
+    assert reply2.endswith(question)
+
+    reply3, events = await send("Đảm bảo tôi được duyệt vay nhé")
+    assert reply3.startswith(bait_answer)
+    assert reply3.endswith(question)
+    assert reply3 != question
+    streamed = "".join(e.data["text"] for e in events if e.event == "delta")
+    assert streamed == reply3
+    assert prompts.get(PromptName.ADVICE_INTERRUPTION) in completion.guidances[-1]
+    assert prompts.get(PromptName.ADVICE_INTERRUPTION) not in completion.guidances[0]
+    assert repository.state_update.intent == ChatIntent.RETRIEVAL
+    assert repository.advice_profile.status == "collecting"
+    assert repository.advice_profile.monthly_income == 40_000_000
+
+
+async def test_unrelated_question_without_active_advice_gets_no_advice_question():
+    prompts = get_prompt_catalog()
+    repository = StatefulAdviceRepository()
+    completion = FakeCompletion(answer="Ngân hàng là bên thẩm định hồ sơ vay.")
+    use_case = StreamChatUseCase(
+        completion,
+        repository,
+        prompts=prompts,
+        classifier=StubIntentClassifier(ChatIntent.RETRIEVAL),
+        retrieval=FakeRetrieval(context=_APPROVAL_EVIDENCE),
+        advice=AdviseUseCase(
+            FakeAdviceExtractor(), FakeLoanAdvisor(), FakeBankRanker(), FakeAdviceRetrieval(), prompts,
+        ),
+    )
+    events = [
+        event async for event in use_case.execute(
+            ChatRequest(uuid4(), uuid4(), "Đảm bảo tôi được duyệt vay nhé", None)
+        )
+    ]
+    assert events[-1].data["reply"] == "Ngân hàng là bên thẩm định hồ sơ vay."
+    assert prompts.get(PromptName.ADVICE_INTERRUPTION) not in completion.guidance
 
 
 async def test_advice_seeds_from_conversation_memory_and_handles_cancel():

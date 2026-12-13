@@ -100,6 +100,13 @@ def _follow_up_fields(profile: AdviceProfile) -> tuple[str, ...]:
     return tuple((*promo_missing, *base))[:2]
 
 
+def pending_advice_question(profile: AdviceProfile, prompts: PromptCatalog) -> str:
+    """Câu hỏi tiếp của luồng tư vấn còn dang dở, để nhắc lại sau khi đã trả lời câu xen ngang (#135)."""
+    if not profile.active:
+        return ""
+    return render_advice_questions(_follow_up_fields(profile), prompts)
+
+
 @dataclass(frozen=True, slots=True)
 class AdviceTurn:
     answer: str
