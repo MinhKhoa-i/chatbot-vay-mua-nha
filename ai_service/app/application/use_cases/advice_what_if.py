@@ -64,7 +64,7 @@ def apply_what_if(profile: AdviceProfile, changes: dict) -> AdviceProfile:
                 raise ValueError("Chưa có số tiền vay gốc để trừ phần vốn thêm")
             values["amount"] = profile.amount - delta
     # replace() chạy lại __post_init__ nên giá trị ngoài khoảng (vay ≤ 0, quá 35 năm...) báo ValueError.
-    return replace(profile, **values, pending_what_if=None)
+    return replace(profile, **values, pending_what_if=None, earlier_what_if=None)
 
 
 def needs_rank(before: AdviceProfile, after: AdviceProfile) -> bool:

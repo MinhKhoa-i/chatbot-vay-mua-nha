@@ -11,8 +11,9 @@ PROFILE = dict(amount=3_000_000_000, years=20, monthly_income=40_000_000,
                monthly_expenses=12_000_000, dependents=1, property_value=4_500_000_000,
                own_capital=1_500_000_000, age=35, income_type="luong_on_dinh")
 KEYS = set("""input rating reasons rate_scenarios income_scenarios residual_monthly
-              min_residual ltv_percent age_at_maturity banks_age_exceeded emergency_fund
-              required upfront_costs alternatives missing_fields assumptions updated_at""".split())
+              min_residual ltv_percent age_at_maturity banks_age_exceeded emergency_fund existing_debt_end
+              required upfront_costs alternatives repayment_schedules missing_fields assumptions
+              updated_at""".split())
 
 
 def test_documented_example():
@@ -20,7 +21,8 @@ def test_documented_example():
     assert set(result) == KEYS
     assert result["input"] == {**PROFILE, "method": "annuity", "rate": 10.0, "promo_rate": None,
                                "promo_duration_months": 0, "existing_monthly_debt": 0,
-                               "preferred_bank": None}
+                               "preferred_bank": None, "emergency_savings": None,
+                               "existing_debt_months": None}
     cols = ("code", "rate", "first_payment", "max_payment", "max_payment_month",
             "total_interest", "dti_percent")
     assert [tuple(row[k] for k in cols) for row in result["rate_scenarios"]] == [
@@ -43,7 +45,8 @@ def test_documented_example():
     assert result["ltv_percent"] == 66.67
     assert result["age_at_maturity"] == 55
     assert result["banks_age_exceeded"] == result["missing_fields"] == []
-    assert result["emergency_fund"] == dict(months=6, amount=245_704_374)
+    assert result["emergency_fund"] == dict(months=6, amount=245_704_374, current=None, shortfall=None)
+    assert result["existing_debt_end"] is None
     assert result["required"] == dict(min_monthly_income=72_376_823, min_property_value=3_750_000_000,
                                       min_own_capital=1_350_000_000)
     assert result["upfront_costs"] == dict(total_known=25_450_000, items=[
@@ -99,6 +102,70 @@ def test_age_at_maturity(bank, rating):
     assert ("TUOI_VUOT_KHI_DAO_HAN" in r["reasons"]) == bool(r["banks_age_exceeded"])
     if bank == "agribank":
         assert r["banks_age_exceeded"] == ["agribank"]
+
+
+@pytest.mark.parametrize("age,years,longer", [
+    (None, 20, 25), (35, 20, 25), (50, 22, 25), (50, 25, None), (60, 10, 15), (70, 5, None),
+])
+def test_extend_term_stays_within_bank_age_limit(age, years, longer):
+    """#143 HS-05: không đề xuất kéo dài thời hạn quá tuổi tối đa khi đáo hạn (cao nhất 75 trong dữ liệu mẫu)."""
+    r = assess(amount=2_500_000_000, years=years, age=age, monthly_income=50_000_000)
+    found = [a["years"] for a in r["alternatives"] if a["code"] == "keo_dai_thoi_han"]
+    assert found == ([] if longer is None else [longer])
+
+
+def test_extend_term_uses_preferred_bank_age_limit():
+    r = assess(amount=2_500_000_000, years=10, age=50, monthly_income=50_000_000, preferred_bank="agribank")
+    assert [a["years"] for a in r["alternatives"] if a["code"] == "keo_dai_thoi_han"] == [15]
+    r = assess(amount=2_500_000_000, years=15, age=50, monthly_income=50_000_000, preferred_bank="agribank")
+    assert "keo_dai_thoi_han" not in [a["code"] for a in r["alternatives"]]
+
+
+@pytest.mark.parametrize("savings,shortfall", [(100_000_000, 145_704_374), (245_704_374, 0),
+                                               (400_000_000, 0)])
+def test_emergency_savings_shortfall(savings, shortfall):
+    """#143 HS-01: so tiền dự phòng còn lại sau mua nhà với mức khuyến nghị; không đổi mức đánh giá."""
+    r = assess(**PROFILE, emergency_savings=savings)
+    assert r["emergency_fund"] == dict(months=6, amount=245_704_374, current=savings, shortfall=shortfall)
+    assert ("DU_PHONG_DUOI_KHUYEN_NGHI" in r["reasons"]) == (shortfall > 0)
+    assert r["rating"] == assess(**PROFILE)["rating"]
+
+
+def test_emergency_savings_without_expenses():
+    r = assess(amount=1_000_000_000, years=20, monthly_income=40_000_000, emergency_savings=50_000_000)
+    assert r["emergency_fund"] == dict(months=6, amount=None, current=50_000_000, shortfall=None)
+    assert "DU_PHONG_DUOI_KHUYEN_NGHI" not in r["reasons"]
+
+
+def test_existing_debt_end():
+    """#143 HS-08: DTI và tiền còn lại sau khi trả xong khoản nợ hiện có."""
+    args = dict(amount=1_500_000_000, years=20, monthly_income=35_000_000, monthly_expenses=12_000_000,
+                existing_monthly_debt=8_000_000)
+    r = assess(**args, existing_debt_months=18)
+    payment = r["rate_scenarios"][0]["max_payment"]
+    assert r["existing_debt_end"] == dict(months=18, dti_percent=round(payment / 35_000_000 * 100, 2),
+                                          residual_monthly=35_000_000 - payment - 12_000_000)
+    assert r["rating"] == assess(**args)["rating"]
+    assert assess(**args)["existing_debt_end"] is None
+    assert assess(**{**args, "existing_monthly_debt": 0}, existing_debt_months=18)["existing_debt_end"] is None
+
+
+@pytest.mark.parametrize("promo", [{}, {"promo_rate": 7, "promo_duration_months": 24}])
+def test_repayment_schedules_by_year(promo):
+    """#143 HS-10: lịch trả nợ theo năm của cả hai phương thức, cộng đúng từ schedule()."""
+    r = assess(amount=1_200_000_000, years=15, rate=9, monthly_income=30_000_000, **promo)
+    assert set(r["repayment_schedules"]) == {"annuity", "reducing_balance"}
+    for method, years in r["repayment_schedules"].items():
+        rows = schedule(1_200_000_000, 180, 9, method, promo.get("promo_rate"),
+                        promo.get("promo_duration_months", 0))
+        assert [y["year"] for y in years] == list(range(1, 16))
+        assert sum(y["total_paid"] for y in years) == sum(row["payment"] for row in rows)
+        assert sum(y["total_interest"] for y in years) == sum(row["interest"] for row in rows)
+        assert years[0]["first_payment"] == rows[0]["payment"]
+        assert years[2]["first_payment"] == rows[24]["payment"]
+        assert years[0]["balance"] == rows[11]["balance"] and years[-1]["balance"] == 0
+    annuity = r["repayment_schedules"]["annuity"]
+    assert annuity[0]["first_payment"] == r["rate_scenarios"][0]["first_payment"]
 
 
 def test_promo_and_existing_debt():
@@ -178,6 +245,8 @@ def test_notary_brackets_and_cap(value, fee):
     ({"preferred_bank": "khac"}, "Mã ngân hàng"), ({"method": "khac"}, "Phương thức"),
     ({"promo_rate": 7}, "ưu đãi"), ({"promo_duration_months": 1}, "ưu đãi"),
     ({"promo_rate": 7, "promo_duration_months": 13}, "ưu đãi"),
+    ({"emergency_savings": -1}, "Tiền dự phòng"), ({"existing_debt_months": 0}, "Số tháng còn lại"),
+    ({"existing_debt_months": 421}, "Số tháng còn lại"),
 ])
 def test_invalid_input(args, msg):
     with pytest.raises(ValueError, match=msg):

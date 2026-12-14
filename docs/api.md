@@ -332,6 +332,8 @@ Gửi lên:
 | `age` | integer | Không | `null` | 18–80, tuổi người vay chính |
 | `income_type` | string | Không | `null` | `"luong_on_dinh"`, `"kinh_doanh"` hoặc `"khong_deu"` |
 | `preferred_bank` | string | Không | `null` | `id` trong `data/banks_sample.json`, ví dụ `"bidv"`. Sai `id` thì lỗi 422 |
+| `emergency_savings` | integer | Không | `null` | ≥ 0, tiền dự phòng còn lại sau khi mua nhà (VND), #143 |
+| `existing_debt_months` | integer | Không | `null` | 1–420, số tháng còn lại của khoản nợ đang trả (`existing_monthly_debt`), #143 |
 
 Quy tắc kiểu giống `/api/estimate`: số nguyên không nhận `true`/`false`, số thực không nhận `NaN`/`Infinity`.
 
@@ -341,7 +343,8 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
 {
   "input": { "amount": 3000000000, "years": 20, "method": "annuity", "rate": 10.0, "promo_rate": null, "promo_duration_months": 0,
              "monthly_income": 40000000, "existing_monthly_debt": 0, "monthly_expenses": 12000000, "dependents": 1,
-             "property_value": 4500000000, "own_capital": 1500000000, "age": 35, "income_type": "luong_on_dinh", "preferred_bank": null },
+             "property_value": 4500000000, "own_capital": 1500000000, "age": 35, "income_type": "luong_on_dinh", "preferred_bank": null,
+             "emergency_savings": null, "existing_debt_months": null },
   "rating": "rui_ro_cao",
   "reasons": ["DTI_VUOT_NGUONG", "DTI_VUOT_NGUONG_KHI_LAI_TANG_2", "DTI_VUOT_NGUONG_KHI_LAI_TANG_4",
               "DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_20", "DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_30", "TIEN_CON_LAI_AM"],
@@ -359,7 +362,8 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
   "ltv_percent": 66.67,
   "age_at_maturity": 55,
   "banks_age_exceeded": [],
-  "emergency_fund": { "months": 6, "amount": 245704374 },
+  "emergency_fund": { "months": 6, "amount": 245704374, "current": null, "shortfall": null },
+  "existing_debt_end": null,
   "required": { "min_monthly_income": 72376823, "min_property_value": 3750000000, "min_own_capital": 1350000000 },
   "upfront_costs": {
     "total_known": 25450000,
@@ -375,6 +379,18 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
     { "code": "giam_khoan_vay",     "amount": 1657993899, "years": 20, "method": "annuity",          "monthly_payment": 16000002, "dti_percent": 40.0 },
     { "code": "them_nguoi_cung_tra", "extra_monthly_income": 32376823 }
   ],
+  "repayment_schedules": {
+    "annuity": [
+      { "year": 1,  "first_payment": 28950649, "total_paid": 347407788, "total_interest": 297765636, "balance": 2950357848 },
+      ...
+      { "year": 20, "first_payment": 28950649, "total_paid": 347407868, "total_interest": 18108388,  "balance": 0 }
+    ],
+    "reducing_balance": [
+      { "year": 1,  "first_payment": 37500000, "total_paid": 443125000, "total_interest": 293125000, "balance": 2850000000 },
+      ...
+      { "year": 20, "first_payment": 13750000, "total_paid": 158125000, "total_interest": 8125000,   "balance": 0 }
+    ]
+  },
   "missing_fields": [],
   "assumptions": [
     { "code": "lai_gia_dinh", "value": 10.0, "source": "data/nguong_tham_khao.json", "as_of": "2026-12-08" },
@@ -398,12 +414,14 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
 | `ltv_percent` | `amount` / `property_value` × 100, làm tròn 2 chữ số. `null` nếu thiếu giá nhà |
 | `age_at_maturity` | `age` + `years`. `null` nếu thiếu tuổi |
 | `banks_age_exceeded` | `id` các ngân hàng có `eligibility.max_age_at_loan_end` nhỏ hơn `age_at_maturity`. Có `preferred_bank` thì chỉ xét ngân hàng đó |
-| `emergency_fund` | `months` = `emergency_fund.recommended_months`; `amount` = `months` × (`max_payment` + nợ khác + chi tiêu). `amount` `null` nếu thiếu chi tiêu |
+| `emergency_fund` | `months` = `emergency_fund.recommended_months`; `amount` = `months` × (`max_payment` + nợ khác + chi tiêu). `amount` `null` nếu thiếu chi tiêu. `current` = `emergency_savings`; `shortfall` = max(`amount` − `current`, 0), `null` nếu thiếu một trong hai |
+| `existing_debt_end` | Khi có `existing_debt_months` và `existing_monthly_debt` > 0: `months`, `dti_percent` (chỉ còn `max_payment` cơ sở) và `residual_monthly` (cộng lại khoản nợ đã trả xong) sau khi hết nợ hiện có. Ngược lại `null`. Không đổi `rating` |
 | `required.min_monthly_income` | Thu nhập tối thiểu để DTI (cơ sở) không vượt ngưỡng an toàn `dti.safe_range.max_percent` |
 | `required.min_property_value` | `amount` / (`ltv.standard_secured.max_percent` / 100) |
 | `required.min_own_capital` | `property_value` × `equity_ratio.recommended_min_percent` / 100. `null` nếu thiếu giá nhà |
 | `upfront_costs` | Chi phí **người mua** thường trả khi mua nhà, từ `data/chi_phi_mua_nha.json` (không tính khoản người bán trả như thuế TNCN). Khoản chưa có mức chung thì `amount: null`; `total_known` chỉ cộng khoản có số. `null` cả object nếu thiếu giá nhà. File hiện chỉ có mô tả bằng chữ, nên #105 cần thêm trường số: `rate_percent` (lệ phí trước bạ 0,5%) và bậc phí công chứng theo Thông tư 257/2016/TT-BTC |
-| `alternatives` | Có thể có các mã: `keo_dai_thoi_han` (thêm 5 năm, tối đa 35), `tra_goc_deu` (khi đang chọn trả đều; `monthly_payment` là tháng cao nhất), `giam_khoan_vay` (hạn mức theo DTI an toàn bằng `max_loan()`), `them_nguoi_cung_tra` (thu nhập cần thêm để DTI về ngưỡng an toàn). Thiếu thu nhập thì chỉ có 2 mã đầu, `dti_percent` `null` |
+| `alternatives` | Có thể có các mã: `keo_dai_thoi_han` (thêm 5 năm, tối đa 35; có `age` thì không quá tuổi tối đa khi đáo hạn `max_age_at_loan_end` cao nhất trong các ngân hàng, hoặc của `preferred_bank`; không kéo dài được thì bỏ mã này, #143), `tra_goc_deu` (khi đang chọn trả đều; `monthly_payment` là tháng cao nhất), `giam_khoan_vay` (hạn mức theo DTI an toàn bằng `max_loan()`), `them_nguoi_cung_tra` (thu nhập cần thêm để DTI về ngưỡng an toàn). Thiếu thu nhập thì chỉ có 2 mã đầu, `dti_percent` `null` |
+| `repayment_schedules` | Lịch trả nợ gộp theo năm của **cả hai** phương thức (`annuity`, `reducing_balance`) ở lãi cơ sở (có ưu đãi thì tính cả ưu đãi), mỗi năm: `year`, `first_payment` (khoản trả tháng đầu của năm), `total_paid`, `total_interest` (cộng 12 tháng của `schedule()`), `balance` (dư nợ cuối năm). Dùng khi khách hỏi chọn phương thức (#143, HS-10) |
 | `missing_fields` | Trường còn thiếu, **theo thứ tự nên hỏi**: `monthly_income` → `monthly_expenses`, `dependents` → `property_value`, `own_capital` → `age`, `income_type`. Luồng chat hỏi tối đa 2 trường mỗi lượt |
 | `assumptions` | Mọi giả định và ngưỡng đã dùng: `code`, `value`, `source`, `as_of` |
 | `updated_at` | Ngày mới nhất trong các dữ liệu đã dùng |
@@ -417,7 +435,7 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
 | `can_can_nhac` | DTI cơ sở > `dti.safe_range.max_percent` (40), hoặc DTI khi lãi +2% > 50, hoặc DTI khi thu nhập giảm 20% > 50, hoặc `residual_monthly` < `min_residual` |
 | `an_toan` | Còn lại |
 
-**Mã lý do:** `THIEU_THU_NHAP`, `THIEU_CHI_TIEU`, `DTI_VUOT_NGUONG_AN_TOAN`, `DTI_VUOT_NGUONG`, `DTI_VUOT_NGUONG_KHI_LAI_TANG_2`, `DTI_VUOT_NGUONG_KHI_LAI_TANG_4`, `DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_20`, `DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_30`, `TIEN_CON_LAI_AM`, `TIEN_CON_LAI_DUOI_TOI_THIEU`, `LTV_VUOT_NGUONG`, `VON_TU_CO_DUOI_KHUYEN_NGHI`, `TUOI_VUOT_KHI_DAO_HAN`, `THU_NHAP_KHONG_DEU`. Thêm mã mới thì sửa bảng này trong cùng PR.
+**Mã lý do:** `THIEU_THU_NHAP`, `THIEU_CHI_TIEU`, `DTI_VUOT_NGUONG_AN_TOAN`, `DTI_VUOT_NGUONG`, `DTI_VUOT_NGUONG_KHI_LAI_TANG_2`, `DTI_VUOT_NGUONG_KHI_LAI_TANG_4`, `DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_20`, `DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_30`, `TIEN_CON_LAI_AM`, `TIEN_CON_LAI_DUOI_TOI_THIEU`, `LTV_VUOT_NGUONG`, `VON_TU_CO_DUOI_KHUYEN_NGHI`, `TUOI_VUOT_KHI_DAO_HAN`, `THU_NHAP_KHONG_DEU`, `DU_PHONG_DUOI_KHUYEN_NGHI` (`emergency_fund.shortfall` > 0, không đổi `rating`). Thêm mã mới thì sửa bảng này trong cùng PR.
 
 Lỗi: sai kiểu, thiếu `amount`/`years` hoặc ngoài khoảng → `422` danh sách lỗi; `calculator.py` từ chối (ví dụ ưu đãi dài hơn kỳ hạn) hoặc `preferred_bank` không có trong dữ liệu → `422` với `detail` là một câu tiếng Việt.
 

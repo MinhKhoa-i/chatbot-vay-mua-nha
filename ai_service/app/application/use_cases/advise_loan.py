@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from typing import Any
 
-from app.domain.entities.advice_profile import AdviceProfile
+from app.domain.entities.advice_profile import WHAT_IF_DELTA_FIELDS, AdviceProfile
 from app.domain.entities.bank_rank import BankRankRequest, BankRankResult, RankedBank
 from app.domain.entities.knowledge_evidence import GroundedContext
 from app.domain.entities.loan_advice import LoanAdviceInput, LoanAdviceResult
@@ -61,6 +61,8 @@ ADVICE_FIELD_LABELS = {
     "income_type": "loại thu nhập (lương ổn định, kinh doanh, hay thu nhập không đều)",
     "promo_rate": "lãi suất ưu đãi (%/năm)",
     "promo_duration_months": "số tháng hưởng lãi ưu đãi",
+    "emergency_savings": "số tiền dự phòng còn lại sau khi mua nhà (VND)",
+    "existing_debt_months": "khoản nợ đang trả còn bao nhiêu tháng nữa thì trả xong",
 }
 
 
@@ -84,6 +86,11 @@ def serialize_ranked_bank(bank: RankedBank) -> dict[str, Any]:
     if data["floating_rate"] is not None:
         data["floating_rate"] = float(data["floating_rate"])
     return data
+
+
+def _what_if_fields(changes: dict | None) -> set[str]:
+    """Trường hồ sơ mà một phương án what-if thay đổi (khóa *_delta quy về trường gốc)."""
+    return {WHAT_IF_DELTA_FIELDS.get(key, key) for key in changes or {}}
 
 
 def _follow_up_fields(profile: AdviceProfile) -> tuple[str, ...]:
@@ -295,7 +302,15 @@ class AdviseUseCase:
         }
         # Mọi số trong bảng do code điền từ hai kết quả /api/advise, nên không qua LLM.
         answer = render_what_if(before.payload, after.payload, self._prompts)
-        return AdviceTurn(answer, replace(profile, pending_what_if=dict(changes)), advice=advice_payload)
+        separate = bool(_what_if_fields(profile.pending_what_if) - _what_if_fields(changes))
+        if separate:
+            # Phương án trước đổi trường khác: nói rõ là tính riêng và cách gộp (#143, HS-06).
+            answer = f"{self._prompts.get(PromptName.ADVICE_WHAT_IF_SEPARATE).strip()}\n\n{answer}"
+        remembered = replace(
+            profile, pending_what_if=dict(changes),
+            earlier_what_if=profile.pending_what_if if separate else None,
+        )
+        return AdviceTurn(answer, remembered, advice=advice_payload)
 
     @staticmethod
     def _build_advice_input(profile: AdviceProfile) -> LoanAdviceInput:

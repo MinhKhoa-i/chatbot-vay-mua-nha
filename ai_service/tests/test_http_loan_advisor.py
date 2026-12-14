@@ -147,6 +147,7 @@ async def test_invalid_json_is_not_a_successful_advice():
     {"promo_duration_months": 12}, {"monthly_income": 0}, {"monthly_income": True},
     {"dependents": 21}, {"age": 17}, {"income_type": "khac"}, {"preferred_bank": " "},
     {"preferred_bank": "BIDV"}, {"existing_monthly_debt": -1},
+    {"emergency_savings": -1}, {"existing_debt_months": 0}, {"existing_debt_months": 421},
 ])
 def test_loan_advice_input_rejects_invalid_values(kwargs):
     with pytest.raises((ValueError, TypeError)):
@@ -161,7 +162,7 @@ def test_constructor_validates_base_url_and_timeout():
 
 
 def fields_of(profile: AdviceProfile) -> dict:
-    return {f.name: getattr(profile, f.name) for f in fields(profile) if f.name not in {"status", "pending_what_if"}}
+    return {f.name: getattr(profile, f.name) for f in fields(profile) if f.name not in {"status", "pending_what_if", "earlier_what_if"}}
 
 
 def test_loan_advice_input_accepts_advice_profile_fields_directly():
@@ -180,3 +181,12 @@ def test_none_defaults_are_left_out_of_body_as_backend_defaults():
         "amount": 3_000_000_000, "years": 20, "method": "annuity",
         "promo_duration_months": 0, "existing_monthly_debt": 0,
     }
+
+
+def test_new_profile_fields_are_sent_to_backend():
+    """#143: tiền dự phòng còn lại (HS-01) và số tháng còn lại của nợ hiện có (HS-08)."""
+    request = LoanAdviceInput(3_000_000_000, 20, existing_monthly_debt=8_000_000,
+                              emergency_savings=200_000_000, existing_debt_months=18)
+    body = HttpLoanAdvisor._body(request)
+    assert body["emergency_savings"] == 200_000_000
+    assert body["existing_debt_months"] == 18

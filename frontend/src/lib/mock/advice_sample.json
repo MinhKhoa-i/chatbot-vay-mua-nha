@@ -14,7 +14,9 @@
       "own_capital": 1500000000,
       "age": 35,
       "income_type": "luong_on_dinh",
-      "preferred_bank": null
+      "preferred_bank": null,
+      "emergency_savings": null,
+      "existing_debt_months": null
     },
     "rating": "rui_ro_cao",
     "reasons": [
@@ -75,8 +77,11 @@
     "banks_age_exceeded": [],
     "emergency_fund": {
       "months": 6,
-      "amount": 245704374
+      "amount": 245704374,
+      "current": null,
+      "shortfall": null
     },
+    "existing_debt_end": null,
     "required": {
       "min_monthly_income": 72376823,
       "min_property_value": 3750000000,
@@ -129,6 +134,292 @@
         "extra_monthly_income": 32376823
       }
     ],
+    "repayment_schedules": {
+      "annuity": [
+        {
+          "year": 1,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 297765636,
+          "balance": 2950357848
+        },
+        {
+          "year": 2,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 292567456,
+          "balance": 2895517516
+        },
+        {
+          "year": 3,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 286824956,
+          "balance": 2834934684
+        },
+        {
+          "year": 4,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 280481142,
+          "balance": 2768008038
+        },
+        {
+          "year": 5,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 273473047,
+          "balance": 2694073297
+        },
+        {
+          "year": 6,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 265731114,
+          "balance": 2612396623
+        },
+        {
+          "year": 7,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 257178497,
+          "balance": 2522167332
+        },
+        {
+          "year": 8,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 247730313,
+          "balance": 2422489857
+        },
+        {
+          "year": 9,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 237292777,
+          "balance": 2312374846
+        },
+        {
+          "year": 10,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 225762297,
+          "balance": 2190729355
+        },
+        {
+          "year": 11,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 213024423,
+          "balance": 2056345990
+        },
+        {
+          "year": 12,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 198952729,
+          "balance": 1907890931
+        },
+        {
+          "year": 13,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 183407542,
+          "balance": 1743890685
+        },
+        {
+          "year": 14,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 166234575,
+          "balance": 1562717472
+        },
+        {
+          "year": 15,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 147263370,
+          "balance": 1362573054
+        },
+        {
+          "year": 16,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 126305634,
+          "balance": 1141470900
+        },
+        {
+          "year": 17,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 103153349,
+          "balance": 897216461
+        },
+        {
+          "year": 18,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 77576718,
+          "balance": 627385391
+        },
+        {
+          "year": 19,
+          "first_payment": 28950649,
+          "total_paid": 347407788,
+          "total_interest": 49321877,
+          "balance": 329299480
+        },
+        {
+          "year": 20,
+          "first_payment": 28950649,
+          "total_paid": 347407868,
+          "total_interest": 18108388,
+          "balance": 0
+        }
+      ],
+      "reducing_balance": [
+        {
+          "year": 1,
+          "first_payment": 37500000,
+          "total_paid": 443125000,
+          "total_interest": 293125000,
+          "balance": 2850000000
+        },
+        {
+          "year": 2,
+          "first_payment": 36250000,
+          "total_paid": 428125000,
+          "total_interest": 278125000,
+          "balance": 2700000000
+        },
+        {
+          "year": 3,
+          "first_payment": 35000000,
+          "total_paid": 413125000,
+          "total_interest": 263125000,
+          "balance": 2550000000
+        },
+        {
+          "year": 4,
+          "first_payment": 33750000,
+          "total_paid": 398125000,
+          "total_interest": 248125000,
+          "balance": 2400000000
+        },
+        {
+          "year": 5,
+          "first_payment": 32500000,
+          "total_paid": 383125000,
+          "total_interest": 233125000,
+          "balance": 2250000000
+        },
+        {
+          "year": 6,
+          "first_payment": 31250000,
+          "total_paid": 368125000,
+          "total_interest": 218125000,
+          "balance": 2100000000
+        },
+        {
+          "year": 7,
+          "first_payment": 30000000,
+          "total_paid": 353125000,
+          "total_interest": 203125000,
+          "balance": 1950000000
+        },
+        {
+          "year": 8,
+          "first_payment": 28750000,
+          "total_paid": 338125000,
+          "total_interest": 188125000,
+          "balance": 1800000000
+        },
+        {
+          "year": 9,
+          "first_payment": 27500000,
+          "total_paid": 323125000,
+          "total_interest": 173125000,
+          "balance": 1650000000
+        },
+        {
+          "year": 10,
+          "first_payment": 26250000,
+          "total_paid": 308125000,
+          "total_interest": 158125000,
+          "balance": 1500000000
+        },
+        {
+          "year": 11,
+          "first_payment": 25000000,
+          "total_paid": 293125000,
+          "total_interest": 143125000,
+          "balance": 1350000000
+        },
+        {
+          "year": 12,
+          "first_payment": 23750000,
+          "total_paid": 278125000,
+          "total_interest": 128125000,
+          "balance": 1200000000
+        },
+        {
+          "year": 13,
+          "first_payment": 22500000,
+          "total_paid": 263125000,
+          "total_interest": 113125000,
+          "balance": 1050000000
+        },
+        {
+          "year": 14,
+          "first_payment": 21250000,
+          "total_paid": 248125000,
+          "total_interest": 98125000,
+          "balance": 900000000
+        },
+        {
+          "year": 15,
+          "first_payment": 20000000,
+          "total_paid": 233125000,
+          "total_interest": 83125000,
+          "balance": 750000000
+        },
+        {
+          "year": 16,
+          "first_payment": 18750000,
+          "total_paid": 218125000,
+          "total_interest": 68125000,
+          "balance": 600000000
+        },
+        {
+          "year": 17,
+          "first_payment": 17500000,
+          "total_paid": 203125000,
+          "total_interest": 53125000,
+          "balance": 450000000
+        },
+        {
+          "year": 18,
+          "first_payment": 16250000,
+          "total_paid": 188125000,
+          "total_interest": 38125000,
+          "balance": 300000000
+        },
+        {
+          "year": 19,
+          "first_payment": 15000000,
+          "total_paid": 173125000,
+          "total_interest": 23125000,
+          "balance": 150000000
+        },
+        {
+          "year": 20,
+          "first_payment": 13750000,
+          "total_paid": 158125000,
+          "total_interest": 8125000,
+          "balance": 0
+        }
+      ]
+    },
     "missing_fields": [],
     "assumptions": [
       {

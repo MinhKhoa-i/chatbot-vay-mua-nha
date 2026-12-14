@@ -129,7 +129,7 @@ def test_fallback_has_rating_payments_dti_residual_and_disclaimer():
     assert "Nếu lãi tăng lên 14%/năm" in text
     assert "còn thiếu khoảng 950.729 đ" in text
     assert "lãi giả định 10%/năm" in text
-    assert "Dữ liệu cập nhật ngày 2026-11-26" in text
+    assert "Dữ liệu cập nhật ngày 26/11/2026" in text
     assert "chỉ để tham khảo" in text and "xác nhận trực tiếp với ngân hàng" in text
     assert "\n\n\n" not in text
     # Đoạn tiền còn lại tách khỏi danh sách, không dính vào gạch đầu dòng cuối.

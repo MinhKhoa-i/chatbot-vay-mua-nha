@@ -30,6 +30,8 @@ class LoanAdviceInput:
     age: int | None = None
     income_type: str | None = None
     preferred_bank: str | None = None
+    emergency_savings: int | None = None
+    existing_debt_months: int | None = None
 
     def __post_init__(self) -> None:
         # AdviceProfile (#111) để 3 trường này là None khi khách chưa nói: đổi về mặc định của mục 3.6
@@ -71,6 +73,8 @@ class LoanAdviceInput:
         _check_int(self.property_value, "property_value", min_value=1)
         _check_int(self.own_capital, "own_capital", min_value=0)
         _check_int(self.age, "age", min_value=18, max_value=80)
+        _check_int(self.emergency_savings, "emergency_savings", min_value=0)
+        _check_int(self.existing_debt_months, "existing_debt_months", min_value=1, max_value=420)
         if self.income_type is not None and self.income_type not in INCOME_TYPES:
             raise ValueError("income_type must be luong_on_dinh, kinh_doanh or khong_deu")
         bank = self.preferred_bank

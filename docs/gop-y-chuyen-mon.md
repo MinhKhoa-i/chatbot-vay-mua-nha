@@ -62,22 +62,22 @@ HS-04 có điểm thấp nhất ở tiêu chí nhận diện rủi ro (**2/5**);
 
 ## Theo dõi góp ý
 
-Các góp ý dưới đây do người thực hiện cung cấp từ chuyên viên, tương ứng HS-01–HS-10. Cột hướng xử lý là đề xuất của nhóm, chưa phải thay đổi đã triển khai.
+Các góp ý dưới đây do người thực hiện cung cấp từ chuyên viên, tương ứng HS-01–HS-10. Cột hướng xử lý ghi thay đổi đã làm trong #143; kết quả kiểm tra lại ngày 14/12/2026 bằng cách gửi lại đúng câu hỏi của 10 hồ sơ (kèm câu trả lời tiếp cho HS-01, HS-06, HS-08) vào `POST /api/chat`. Ngưỡng tham chiếu giữ nguyên.
 
 | Hồ sơ | Góp ý nguyên văn của chuyên viên | Hướng xử lý dự kiến của nhóm | Trạng thái |
 |---|---|---|---|
-| HS-01 | Chị thấy khá hợp lý, nên hỏi thêm khách còn bao nhiêu tiền dự phòng sau khi mua nhà. | Bổ sung câu hỏi về quỹ dự phòng còn lại sau mua nhà trong luồng thu hồ sơ. | Chưa xử lý |
-| HS-02 | Chị nghĩ nên khuyên khách chọn nhà giá thấp hơn hoặc tích lũy thêm vốn. | Bot đã đề xuất giảm khoản vay và tăng vốn tự có; làm rõ thêm lựa chọn nhà giá thấp hơn hoặc tích lũy thêm vốn. | Chưa xử lý |
-| HS-03 | Nên hỏi thêm thông tin về thu nhập, vốn tự có và độ tuổi trước khi tư vấn. | Lượt 2 đã có thu nhập; chỉ hỏi bổ sung vốn tự có, tuổi và các dữ kiện còn thiếu, tránh hỏi lại thông tin đã cung cấp. | Chưa xử lý |
-| HS-04 | Chị thấy cần tính thêm trường hợp khách chỉ thu nhập 20 triệu để đánh giá sát hơn. | Bổ sung kịch bản thu nhập thấp nhất 20 triệu/tháng qua backend, bên cạnh các mức giảm thu nhập mặc định. | Chưa xử lý |
-| HS-05 | Cần xem xét thu nhập sau nghỉ hưu, không nên đề xuất kéo dài thời hạn vay khi khách đã 50 tuổi. | Rà soát thu nhập sau nghỉ hưu và điều kiện đề xuất kéo dài kỳ hạn; đối chiếu chính sách tuổi từng ngân hàng. | Chưa xử lý |
-| HS-06 | Nên làm rõ khách muốn kết hợp cả hai phương án hay xem xét riêng từng phương án. | Bổ sung câu hỏi xác nhận xem riêng hay kết hợp các thay đổi trong hội thoại what-if. | Chưa xử lý |
-| HS-07 | Nên tư vấn thêm cách dự phòng tiền trả nợ khi hết ưu đãi. | Bot đã tính khoản trả sau ưu đãi và nêu quỹ dự phòng; làm rõ cách tích lũy dự phòng trước khi hết ưu đãi. | Chưa xử lý |
-| HS-08 | Chị sẽ hỏi thêm khoản vay ô tô còn bao lâu nữa thì trả xong. | Bổ sung thời hạn còn lại của nợ ô tô để làm rõ nghĩa vụ nợ hiện có. | Chưa xử lý |
-| HS-09 | Theo chị, khách nên tích lũy thêm vốn rồi mới cân nhắc mua nhà. | Bot đã khuyên tăng vốn và chưa chốt mua ngay; làm rõ kế hoạch tích lũy trước khi mua. | Chưa xử lý |
-| HS-10 | Nên cho khách xem lịch trả nợ của cả hai phương thức để dễ lựa chọn | Bot đã so sánh khoản trả và tổng lãi; bổ sung lịch trả nợ từng tháng của hai phương thức từ backend. | Chưa xử lý |
+| HS-01 | Chị thấy khá hợp lý, nên hỏi thêm khách còn bao nhiêu tiền dự phòng sau khi mua nhà. | Thêm trường `emergency_savings` (tiền dự phòng còn lại sau mua nhà): bot hỏi sau khi tư vấn; `/api/advise` so với mức khuyến nghị (`emergency_fund.current`, `shortfall`, mã `DU_PHONG_DUOI_KHUYEN_NGHI`). | Đã xử lý (14/12): khách trả lời 150 triệu, bot nêu còn thiếu 85.802.598 đ so với mức 6 tháng |
+| HS-02 | Chị nghĩ nên khuyên khách chọn nhà giá thấp hơn hoặc tích lũy thêm vốn. | Prompt tư vấn: khi có `giam_khoan_vay` hoặc rủi ro cao, nêu rõ hai hướng chọn nhà giá thấp hơn hoặc hoãn mua để tích lũy thêm vốn và dự phòng; rủi ro cao thì khuyên chưa chốt mua. | Đã xử lý (14/12) |
+| HS-03 | Nên hỏi thêm thông tin về thu nhập, vốn tự có và độ tuổi trước khi tư vấn. | Thiếu thời hạn thì hỏi luôn thu nhập trong cùng lượt; sau thu nhập, chi tiêu thì hỏi vốn tự có và tuổi trước giá nhà, người phụ thuộc. Không hỏi lại trường đã có. | Đã xử lý (14/12): lượt 1 hỏi thời hạn và thu nhập |
+| HS-04 | Chị thấy cần tính thêm trường hợp khách chỉ thu nhập 20 triệu để đánh giá sát hơn. | Bộ trích xuất thêm kịch bản `monthly_income` = tháng thấp nhất khách nêu (cơ chế kịch bản của #118), backend tính; bot trình bày cạnh hai mức giảm 20%, 30%. | Đã xử lý (14/12): bảng có dòng "Tháng thấp nhất bạn nêu" 20 triệu, DTI 90,87%, thiếu 13.174.015 đ |
+| HS-05 | Cần xem xét thu nhập sau nghỉ hưu, không nên đề xuất kéo dài thời hạn vay khi khách đã 50 tuổi. | Backend chỉ đề xuất kéo dài thời hạn tới tuổi tối đa khi đáo hạn ngân hàng chấp nhận (`max_age_at_loan_end`); prompt nhắc tính nguồn trả nợ sau nghỉ hưu. | Đã xử lý (14/12): không còn đề xuất 30 năm; bot nhắc nguồn trả nợ sau nghỉ hưu |
+| HS-06 | Nên làm rõ khách muốn kết hợp cả hai phương án hay xem xét riêng từng phương án. | Hỏi "nếu… thì sao" lần hai về trường khác thì bot nói rõ đang tính riêng và mời nói "kết hợp cả hai"; hồ sơ nhớ thêm phương án trước để gộp. | Đã xử lý (14/12): "kết hợp cả hai" ra 30 năm + 50 triệu, DTI 43,88% |
+| HS-07 | Nên tư vấn thêm cách dự phòng tiền trả nợ khi hết ưu đãi. | Prompt tư vấn: khi có ưu đãi, hướng dẫn để riêng phần chênh lệch giữa khoản trả sau ưu đãi và trong ưu đãi mỗi tháng làm dự phòng. | Đã xử lý (14/12) |
+| HS-08 | Chị sẽ hỏi thêm khoản vay ô tô còn bao lâu nữa thì trả xong. | Thêm trường `existing_debt_months`: có nợ khác thì bot hỏi còn bao nhiêu tháng; `/api/advise` trả `existing_debt_end` (DTI, tiền còn lại sau khi hết nợ). | Đã xử lý (14/12): xe còn 18 tháng, sau đó DTI 41,36%, còn lại 8.524.675 đ |
+| HS-09 | Theo chị, khách nên tích lũy thêm vốn rồi mới cân nhắc mua nhà. | Như HS-02: nêu rõ hướng hoãn mua để tích lũy thêm vốn và dự phòng. | Đã xử lý (14/12) |
+| HS-10 | Nên cho khách xem lịch trả nợ của cả hai phương thức để dễ lựa chọn | `/api/advise` trả `repayment_schedules`: lịch trả nợ theo năm của cả hai phương thức; bot trình bày khi khách hỏi chọn phương thức. | Đã xử lý (14/12): bảng theo năm có khoản trả, tổng trả, dư nợ của hai phương thức |
 
-**Tổng hợp:** Ghi nhận 10 góp ý, chưa triển khai xử lý. Theo dõi tại [#143](https://github.com/MinhKhoa-i/chatbot-vay-mua-nha/issues/143).
+**Tổng hợp:** Đã xử lý 10/10 góp ý trong [#143](https://github.com/MinhKhoa-i/chatbot-vay-mua-nha/issues/143). Câu trả lời của bot ở mục dưới vẫn là bản ngày 13/12/2026 mà chuyên viên đã chấm, giữ nguyên để đối chiếu.
 
 ## 10 hồ sơ và câu trả lời của bot
 

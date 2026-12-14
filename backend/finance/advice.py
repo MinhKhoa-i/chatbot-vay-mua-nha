@@ -47,6 +47,8 @@ def _validate(p, bank_ids):
         ("property_value", "Giá nhà", 1, None),
         ("own_capital", "Vốn tự có", 0, None),
         ("age", "Tuổi người vay", 18, 80),
+        ("emergency_savings", "Tiền dự phòng", 0, None),
+        ("existing_debt_months", "Số tháng còn lại của nợ hiện tại", 1, MAX_YEARS * 12),
     ):
         if p[key] is not None:
             _integer(p[key], label, low, high)
@@ -100,7 +102,24 @@ def _rate_case(code, p, rate):
     }
 
 
-def _alternatives(p, safe, max_ltv, required_income):
+def _yearly_schedules(p):
+    """Lịch trả nợ gộp theo năm của cả hai phương thức ở lãi cơ sở (#143, HS-10)."""
+    result = {}
+    for method in (ANNUITY, REDUCING_BALANCE):
+        rows = schedule(p["amount"], p["years"] * 12, p["rate"], method,
+                        p["promo_rate"], p["promo_duration_months"])
+        result[method] = [
+            {"year": start // 12 + 1, "first_payment": chunk[0]["payment"],
+             "total_paid": sum(row["payment"] for row in chunk),
+             "total_interest": sum(row["interest"] for row in chunk),
+             "balance": chunk[-1]["balance"]}
+            for start in range(0, len(rows), 12)
+            for chunk in [rows[start:start + 12]]
+        ]
+    return result
+
+
+def _alternatives(p, safe, max_ltv, required_income, age_limit):
     amount, years, method = p["amount"], p["years"], p["method"]
     income, debt = p["monthly_income"], p["existing_monthly_debt"]
     options = []
@@ -115,8 +134,12 @@ def _alternatives(p, safe, max_ltv, required_income):
                         "method": repayment, "monthly_payment": peak,
                         "dti_percent": _dti_percent(peak + debt, income)})
 
-    if years < MAX_YEARS:
-        add("keo_dai_thoi_han", amount, min(years + 5, MAX_YEARS), method)
+    longer = min(years + 5, MAX_YEARS)
+    if age_limit is not None:
+        # Không đề xuất kéo dài quá tuổi tối đa khi đáo hạn mà ngân hàng cho phép (#143, HS-05).
+        longer = min(longer, age_limit - p["age"])
+    if longer > years:
+        add("keo_dai_thoi_han", amount, longer, method)
     if method == ANNUITY:
         add("tra_goc_deu", amount, years, REDUCING_BALANCE)
     if income is not None and income < required_income:
@@ -130,7 +153,7 @@ def _alternatives(p, safe, max_ltv, required_income):
     return options
 
 
-def _rating(p, rates, drops, residual, minimum, exceeded, required, safe, ceiling, max_ltv):
+def _rating(p, rates, drops, residual, minimum, exceeded, required, safe, ceiling, max_ltv, fund):
     income = p["monthly_income"]
     reasons = []
     if income is None:
@@ -173,6 +196,8 @@ def _rating(p, rates, drops, residual, minimum, exceeded, required, safe, ceilin
         high |= p["preferred_bank"] is not None
     if p["income_type"] == "khong_deu":
         reasons.append("THU_NHAP_KHONG_DEU")
+    if fund["shortfall"]:
+        reasons.append("DU_PHONG_DUOI_KHUYEN_NGHI")
     if income is None:
         return "chua_du_thong_tin", reasons
     if high:
@@ -198,7 +223,8 @@ def assess(*, amount: int, years: int, method: str = "annuity", rate: float | No
            monthly_expenses: int | None = None, dependents: int | None = None,
            property_value: int | None = None, own_capital: int | None = None,
            age: int | None = None, income_type: str | None = None,
-           preferred_bank: str | None = None, reference: dict | None = None) -> dict:
+           preferred_bank: str | None = None, emergency_savings: int | None = None,
+           existing_debt_months: int | None = None, reference: dict | None = None) -> dict:
     """Trả về số và mã tư vấn từ lịch trả nợ cùng bộ dữ liệu tham khảo."""
     p = locals().copy()
     del p["reference"]
@@ -249,16 +275,31 @@ def assess(*, amount: int, years: int, method: str = "annuity", rate: float | No
         record("tien_con_lai_toi_thieu", minimum, "min_residual_income")
     maturity = None if age is None else age + years
     exceeded = []
+    age_limits = []
     if maturity is not None:
         for bank in banks:
             if preferred_bank is not None and bank["id"] != preferred_bank:
                 continue
             limit = bank["eligibility"].get("max_age_at_loan_end")
-            if limit is not None and maturity > limit:
-                exceeded.append(bank["id"])
+            if limit is not None:
+                age_limits.append(limit)
+                if maturity > limit:
+                    exceeded.append(bank["id"])
+    # Kéo dài thời hạn chỉ tới tuổi cao nhất mà còn ít nhất một ngân hàng (hoặc ngân hàng khách chọn) chấp nhận.
+    age_limit = max(age_limits) if age_limits else None
 
     months = record("so_thang_du_phong", thresholds["emergency_fund"]["recommended_months"],
                     "emergency_fund")
+    fund_amount = None if outflow is None else months * outflow
+    fund = {"months": months, "amount": fund_amount, "current": emergency_savings,
+            "shortfall": None if None in (fund_amount, emergency_savings)
+            else max(fund_amount - emergency_savings, 0)}
+    debt_end = None
+    if existing_debt_months is not None and existing_monthly_debt > 0:
+        # Sau khi trả xong nợ hiện có, chỉ còn khoản vay mua nhà (#143, HS-08).
+        debt_end = {"months": existing_debt_months,
+                    "dti_percent": _dti_percent(rates[0]["max_payment"], monthly_income),
+                    "residual_monthly": None if residual is None else residual + existing_monthly_debt}
     capital = None
     if property_value is not None:
         equity = record("von_tu_co_khuyen_nghi", thresholds["equity_ratio"]["recommended_min_percent"],
@@ -268,7 +309,7 @@ def assess(*, amount: int, years: int, method: str = "annuity", rate: float | No
                 "min_property_value": math.ceil(amount * 100 / max_ltv),
                 "min_own_capital": capital}
     rating, reasons = _rating(p, rates, drops, residual, minimum, exceeded, required,
-                              safe, ceiling, max_ltv)
+                              safe, ceiling, max_ltv, fund)
     dates = [limits["updated_at"]]
     if property_value is not None:
         dates.append(ref["chi_phi_mua_nha"]["updated_at"])
@@ -280,9 +321,10 @@ def assess(*, amount: int, years: int, method: str = "annuity", rate: float | No
         "residual_monthly": residual, "min_residual": minimum,
         "ltv_percent": round(ltv(amount, property_value) * 100, 2) if property_value else None,
         "age_at_maturity": maturity, "banks_age_exceeded": exceeded,
-        "emergency_fund": {"months": months, "amount": None if outflow is None else months * outflow},
+        "emergency_fund": fund, "existing_debt_end": debt_end,
         "required": required, "upfront_costs": _upfront(property_value, ref["chi_phi_mua_nha"]),
-        "alternatives": _alternatives(p, safe, max_ltv, required["min_monthly_income"]),
+        "alternatives": _alternatives(p, safe, max_ltv, required["min_monthly_income"], age_limit),
+        "repayment_schedules": _yearly_schedules(p),
         "missing_fields": [field for field in PROFILE_FIELDS if p[field] is None],
         "assumptions": assumptions, "updated_at": max(dates),
     }
