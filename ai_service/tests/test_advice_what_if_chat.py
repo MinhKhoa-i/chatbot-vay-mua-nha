@@ -28,7 +28,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 FULL_PROFILE = {
     "amount": 3_000_000_000, "years": 20, "monthly_income": 40_000_000, "monthly_expenses": 12_000_000,
     "dependents": 1, "property_value": 4_500_000_000, "own_capital": 1_500_000_000, "age": 35,
-    "income_type": "luong_on_dinh",
+    "income_type": "luong_on_dinh", "emergency_savings": 300_000_000,
 }
 
 
@@ -111,6 +111,34 @@ async def test_what_if_compares_before_after_keeps_profile_then_accept_saves_it(
     assert repository.advice_profile.monthly_income == 40_000_000
     assert advisor.calls[-1].years == 25
     assert done["advice"]["input"]["years"] == 25
+
+
+async def test_second_what_if_on_another_field_says_it_is_separate_and_how_to_combine():
+    """#143 HS-06: hỏi "nếu… thì sao" lần hai về trường khác thì nói rõ đang tính riêng, mời "kết hợp cả hai"."""
+    prompts = get_prompt_catalog()
+    note = prompts.get(PromptName.ADVICE_WHAT_IF_SEPARATE).strip()
+    use_case, repository, advisor, _ = _use_case(
+        AdviceExtraction("update", dict(FULL_PROFILE)),
+        AdviceExtraction("what_if", {"years": 25}),
+        AdviceExtraction("what_if", {"years_delta": 5}),
+        AdviceExtraction("what_if", {"monthly_income_delta": 20_000_000}),
+        AdviceExtraction("what_if", {"years": 25, "monthly_income_delta": 20_000_000}),
+    )
+    cid = uuid4()
+    await _ask(use_case, cid, "Tư vấn khoản vay của mình")
+    first = await _ask(use_case, cid, "Nếu vay 25 năm thì sao?")
+    assert note not in first["reply"]  # chưa có phương án trước
+    same_field = await _ask(use_case, cid, "Thêm 5 năm thì sao?")
+    assert note not in same_field["reply"]  # cùng trường thời hạn, không cần hỏi
+    other = await _ask(use_case, cid, "Còn nếu vợ tôi cùng trả, thêm 20 triệu thì sao?")
+    assert other["reply"].startswith(note) and "kết hợp cả hai" in other["reply"]
+    assert repository.advice_profile.pending_what_if == {"monthly_income_delta": 20_000_000}
+    assert repository.advice_profile.earlier_what_if == {"years_delta": 5}
+    combined = await _ask(use_case, cid, "Kết hợp cả hai")
+    assert note not in combined["reply"]
+    assert combined["advice"]["what_if"]["changes"] == {"years": 25, "monthly_income_delta": 20_000_000}
+    assert repository.advice_profile.earlier_what_if is None
+    assert repository.advice_profile.years == 20
 
 
 async def test_income_delta_is_added_by_code_on_copy_only():

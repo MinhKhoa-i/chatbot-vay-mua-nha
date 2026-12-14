@@ -12,6 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from app.application.use_cases.advise_loan import ADVICE_FIELD_LABELS
 from app.application.use_cases.bank_compare_numbers import _numbers, unit_numbers
+from app.application.use_cases.compare_banks import format_date
 from app.application.use_cases.estimate_loan import format_rate, format_vnd
 from app.domain.ports.prompt_catalog import PromptCatalog, PromptName
 
@@ -157,7 +158,7 @@ def render_advice_fallback(facts: dict, prompts: PromptCatalog) -> str:
         residual_line=residual_line,
         missing_line=missing_line,
         assumption_line=assumption_line,
-        updated_at=facts.get("updated_at") or "chưa rõ",
+        updated_at=format_date(facts["updated_at"]) if facts.get("updated_at") else "chưa rõ",
     )
     # Dòng trống do các phần không có dữ liệu.
     return re.sub(r"\n{3,}", "\n\n", re.sub(r"\n(?:[ \t]*\n)+(?=[^\n])", "\n\n", text)).strip()

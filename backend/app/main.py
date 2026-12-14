@@ -475,6 +475,10 @@ class AdviseRequest(BaseModel):
     age: Optional[int] = Field(None, ge=18, le=80, strict=True, description="Tuổi người vay chính")
     income_type: Optional[Literal["luong_on_dinh", "kinh_doanh", "khong_deu"]] = None
     preferred_bank: Optional[str] = Field(None, description="id ngân hàng trong data/banks_sample.json")
+    emergency_savings: Optional[int] = Field(None, ge=0, strict=True,
+                                             description="Tiền dự phòng còn lại sau khi mua nhà (VND)")
+    existing_debt_months: Optional[int] = Field(None, ge=1, le=420, strict=True,
+                                                description="Số tháng còn lại của khoản nợ đang trả")
 
     @field_validator("*", mode="before")
     @classmethod

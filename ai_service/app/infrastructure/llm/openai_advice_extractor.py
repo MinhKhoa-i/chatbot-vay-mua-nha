@@ -76,8 +76,14 @@ class OpenAIAdviceExtractor:
         started_at = perf_counter()
         response = None
         stored = asdict(profile)
-        stored.pop("pending_what_if", None)
+        pending = stored.pop("pending_what_if", None)
+        earlier = stored.pop("earlier_what_if", None)
+        # Hai phương án gần nhất đổi các trường khác nhau, nên gộp lại không trùng khóa.
+        previous_what_if = {**(earlier or {}), **(pending or {})}
         user_payload: dict = {"profile": stored, "message": text}
+        if previous_what_if:
+            # Để khách nói "kết hợp cả hai" thì gộp được với phương án vừa hỏi (#143, HS-06).
+            user_payload["previous_what_if"] = previous_what_if
         recent_history = [
             {"role": role, "content": content[:1_000]}
             for role, content in history[-6:]

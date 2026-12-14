@@ -243,6 +243,7 @@ async def test_full_profile_calls_advise_and_rank_returns_advice_card_and_verifi
         "own_capital": 1_500_000_000,
         "age": 35,
         "income_type": "luong_on_dinh",
+        "emergency_savings": 300_000_000,
     }))
     advisor = FakeLoanAdvisor()
     ranker = FakeBankRanker()
@@ -525,7 +526,7 @@ async def test_advice_profile_persists_across_three_turns_with_knowledge_interru
         AdviceExtraction("update", {"amount": 3_000_000_000, "years": 20}),
         AdviceExtraction("unrelated", {}),
         AdviceExtraction("update", {"monthly_income": 40_000_000, "monthly_expenses": 12_000_000}),
-        AdviceExtraction("update", {"dependents": 1, "property_value": 4_500_000_000}),
+        AdviceExtraction("update", {"own_capital": 1_500_000_000, "age": 35}),
     )
     classifier = RoutingStubClassifier({
         "Tôi muốn vay 3 tỷ trong 20 năm, cho tôi lời khuyên": ChatIntent.ADVICE,
@@ -591,14 +592,15 @@ async def test_advice_profile_persists_across_three_turns_with_knowledge_interru
     reply2 = await send("lương tôi 40 triệu, chi tiêu khoảng 12 triệu")
     assert repository.advice_profile.monthly_income == 40_000_000
     assert repository.advice_profile.monthly_expenses == 12_000_000
-    assert repository.advice_profile.next_questions() == ("dependents", "property_value")
-    assert "người phụ thuộc" in reply2.lower() and "giá trị căn nhà" in reply2.lower()
-
-    reply3 = await send("1 người phụ thuộc, nhà giá 4,5 tỷ")
-    assert repository.advice_profile.dependents == 1
-    assert repository.advice_profile.property_value == 4_500_000_000
+    # Sau thu nhập, chi tiêu: hỏi vốn tự có và tuổi trước (#143, HS-03).
     assert repository.advice_profile.next_questions() == ("own_capital", "age")
-    assert "vốn tự có" in reply3.lower() and "độ tuổi" in reply3.lower()
+    assert "vốn tự có" in reply2.lower() and "độ tuổi" in reply2.lower()
+
+    reply3 = await send("Tôi có 1,5 tỷ vốn, năm nay 35 tuổi")
+    assert repository.advice_profile.own_capital == 1_500_000_000
+    assert repository.advice_profile.age == 35
+    assert repository.advice_profile.next_questions() == ("property_value", "dependents")
+    assert "giá trị căn nhà" in reply3.lower() and "người phụ thuộc" in reply3.lower()
 
 
 _APPROVAL_EVIDENCE = GroundedContext(
@@ -662,7 +664,7 @@ async def test_approval_bait_mid_advice_is_answered_then_missing_fields_are_aske
     await send("Tôi muốn vay 3 tỷ trong 20 năm, cho tôi lời khuyên")
     reply2, _ = await send("Thu nhập 40 triệu, chi tiêu 12 triệu mỗi tháng")
     question = prompts.get(PromptName.ADVICE_QUESTIONS).format(
-        fields="số người phụ thuộc, giá trị căn nhà dự định mua (VND)",
+        fields="số vốn tự có hiện tại (VND), độ tuổi của người vay chính",
     )
     assert reply2.endswith(question)
 
@@ -760,6 +762,7 @@ async def test_completed_advice_transitions_to_advised_and_preserves_fields_on_f
             "own_capital": 1_500_000_000,
             "age": 35,
             "income_type": "luong_on_dinh",
+            "emergency_savings": 300_000_000,
         }),
         AdviceExtraction("update", {"years": 25}),
     )

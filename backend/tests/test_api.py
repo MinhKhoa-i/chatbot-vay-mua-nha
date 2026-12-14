@@ -696,11 +696,27 @@ def test_advise_assess_bao_loi_thi_422(monkeypatch):
     {"income_type": "khac"},
     {"promo_rate": 6},                    # ưu đãi phải đi cùng số tháng
     {"promo_duration_months": 12},
+    {"emergency_savings": -1},
+    {"existing_debt_months": 0},
+    {"existing_debt_months": 421},
 ])
 def test_advise_sai_dau_vao_thi_422(bad):
     body = {k: v for k, v in {**ADVISE_BODY, **bad}.items() if v is not None}
     res = client.post("/api/advise", content=json.dumps(body), headers={"Content-Type": "application/json"})
     assert res.status_code == 422
+
+
+def test_advise_du_phong_va_no_hien_co():
+    """#143: tiền dự phòng còn lại (HS-01) và số tháng còn lại của nợ hiện có (HS-08)."""
+    body = advise(**ADVISE_BODY, emergency_savings=100_000_000, existing_monthly_debt=4_000_000,
+                  existing_debt_months=18).json()
+    assert body["input"]["emergency_savings"] == 100_000_000
+    assert body["emergency_fund"]["current"] == 100_000_000
+    assert body["emergency_fund"]["shortfall"] == body["emergency_fund"]["amount"] - 100_000_000
+    assert "DU_PHONG_DUOI_KHUYEN_NGHI" in body["reasons"]
+    assert body["existing_debt_end"]["months"] == 18
+    assert body["existing_debt_end"]["residual_monthly"] == body["residual_monthly"] + 4_000_000
+    assert advise(**ADVISE_BODY).json()["existing_debt_end"] is None
 
 
 def test_advise_ngan_hang_khong_co_thi_422():

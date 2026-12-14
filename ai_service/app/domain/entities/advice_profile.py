@@ -13,6 +13,7 @@ ADVICE_FIELDS = frozenset({
     "amount", "years", "method", "rate", "promo_rate", "promo_duration_months",
     "monthly_income", "monthly_expenses", "property_value", "own_capital",
     "existing_monthly_debt", "dependents", "age", "income_type", "preferred_bank",
+    "emergency_savings", "existing_debt_months",
 })
 # Phương án "nếu… thì sao" (#114): khóa *_delta -> trường được cộng thêm (số âm là giảm); code cộng, LLM chỉ trích.
 WHAT_IF_DELTA_FIELDS = {
@@ -28,9 +29,12 @@ MAX_VND_AMOUNT = 10**15
 MAX_REQUESTED_SCENARIOS = 3
 MAX_RATE_PERCENT = Decimal("100")
 MAX_PROMO_MONTHS = 420
+MAX_DEBT_MONTHS = 420
 _BANK_ID_PATTERN = re.compile(r"^[a-z0-9_-]{1,32}$")
+# Sau thu nhập: chi tiêu, rồi vốn tự có và tuổi (#143, HS-03), cuối cùng là tiền dự phòng còn lại (HS-01).
 _PROFILE_QUESTION_ORDER = (
-    "monthly_expenses", "dependents", "property_value", "own_capital", "age", "income_type",
+    "monthly_expenses", "own_capital", "age", "property_value", "dependents", "income_type",
+    "emergency_savings",
 )
 
 
@@ -81,9 +85,14 @@ class AdviceProfile:
     age: int | None = None
     income_type: str | None = None
     preferred_bank: str | None = None
+    # Tiền dự phòng còn lại sau khi mua nhà và số tháng còn lại của nợ đang trả (#143, HS-01, HS-08).
+    emergency_savings: int | None = None
+    existing_debt_months: int | None = None
     # Thay đổi của phương án what-if gần nhất, chờ khách nói "lấy phương án này" (#114). Không gửi backend.
     # Chỉ có khi hồ sơ đã được đánh giá (đủ số tiền, thời hạn và không ở trạng thái idle).
     pending_what_if: dict | None = None
+    # Phương án what-if hỏi ngay trước `pending_what_if` mà đổi trường khác, để khách nói "kết hợp cả hai" (#143, HS-06).
+    earlier_what_if: dict | None = None
     status: AdviceStatus = "idle"
 
     def __post_init__(self) -> None:
@@ -107,6 +116,8 @@ class AdviceProfile:
         _check_int(self.existing_monthly_debt, "existing_monthly_debt", min_value=0, max_value=MAX_VND_AMOUNT)
         _check_int(self.dependents, "dependents", min_value=0, max_value=20)
         _check_int(self.age, "age", min_value=18, max_value=80)
+        _check_int(self.emergency_savings, "emergency_savings", min_value=0, max_value=MAX_VND_AMOUNT)
+        _check_int(self.existing_debt_months, "existing_debt_months", min_value=1, max_value=MAX_DEBT_MONTHS)
         if self.income_type is not None and self.income_type not in INCOME_TYPES:
             raise ValueError("income_type must be luong_on_dinh, kinh_doanh, or khong_deu")
         if self.preferred_bank is not None and (
@@ -121,6 +132,10 @@ class AdviceProfile:
             _check_what_if_changes(self.pending_what_if)
             if self.status == "idle" or not self.ready:
                 raise ValueError("pending_what_if requires an assessed profile")
+        if self.earlier_what_if is not None:
+            _check_what_if_changes(self.earlier_what_if)
+            if self.pending_what_if is None:
+                raise ValueError("earlier_what_if requires pending_what_if")
 
     @property
     def active(self) -> bool:
@@ -142,7 +157,7 @@ class AdviceProfile:
             and self.promo_duration_months == 0
         ):
             values["promo_duration_months"] = None
-        return replace(self, **values, pending_what_if=None, status="collecting")
+        return replace(self, **values, pending_what_if=None, earlier_what_if=None, status="collecting")
 
     def assessment_values(self) -> dict:
         """Các trường hồ sơ gửi /api/advise (bỏ trạng thái và phương án what-if đang chờ)."""
@@ -150,12 +165,17 @@ class AdviceProfile:
 
     def next_questions(self) -> tuple[str, ...]:
         if not self.ready:
-            return tuple(name for name in ("amount", "years") if getattr(self, name) is None)
+            # Hỏi luôn thu nhập cùng số tiền/thời hạn còn thiếu để không phải hỏi thêm một lượt (#143, HS-03).
+            return tuple(
+                name for name in ("amount", "years", "monthly_income") if getattr(self, name) is None
+            )
         if self.monthly_income is None:
             return ("monthly_income",)
-        return tuple(
-            name for name in _PROFILE_QUESTION_ORDER if getattr(self, name) is None
-        )[:2]
+        order = list(_PROFILE_QUESTION_ORDER)
+        if self.existing_monthly_debt and self.existing_debt_months is None:
+            # Đang có nợ khác: hỏi còn bao lâu thì trả xong ngay sau chi tiêu (#143, HS-08).
+            order.insert(1, "existing_debt_months")
+        return tuple(name for name in order if getattr(self, name) is None)[:2]
 
 
 @dataclass(frozen=True, slots=True)
