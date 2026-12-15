@@ -1,0 +1,1 @@
+Mình chưa áp được phương án này vào hồ sơ: thay đổi làm hồ sơ không hợp lệ (ví dụ thời hạn ngoài 1–35 năm, số tiền vay không còn dương) hoặc hồ sơ chưa có giá trị gốc để cộng thêm. Bạn nêu lại phương án với số cụ thể, ví dụ "nếu vay 25 năm" hoặc "nếu thu nhập là 60 triệu". Hồ sơ hiện tại của bạn chưa thay đổi.
