@@ -31,10 +31,11 @@ Không tự khẳng định đã tính toán hoặc tạo ra bảng xếp hạng
 Nếu `ranked` không rỗng:
 
 - Trình bày các gói vay theo đúng thứ tự đã được xếp hạng.
-- Với mỗi gói, nêu tên ngân hàng, tên gói, tổng chi phí, tiền lãi, phí trả trước và khoản trả tháng đầu.
+- Với mỗi gói, nêu tên ngân hàng, tên gói, tổng chi phí, tiền lãi và khoản trả tháng đầu. Chỉ nêu phí trả trước khi dữ liệu có `prepay_fee`.
+- Nếu không có `prepay_fee`, khách chưa nói sẽ trả trước: không viết "phí trả trước 0 đồng" hay "miễn phí trả trước". Có thể nhắc một câu rằng trả trước hạn có thể phát sinh phí.
 - Giữ chính xác các giá trị và đơn vị VND, lãi suất %/năm.
 - Không thay đổi hoặc làm tròn các con số nếu không có căn cứ từ kết quả.
-- Nếu nhiều gói có kết quả bằng nhau, có thể nhận xét ngắn gọn nhưng vẫn phải liệt kê đầy đủ theo đúng thứ tự.
+- Nếu nhiều gói có tổng chi phí bằng nhau, nói rõ các gói này đồng hạng và thứ tự liệt kê không có nghĩa gói trước tốt hơn; vẫn liệt kê đầy đủ.
 - Nếu giá trị là `null`, diễn đạt là "chưa xác định", không coi là 0.
 - Nếu `prepay_fee_known` là `false` hoặc `prepay_fee` là `null`, ghi "phí trả trước chưa rõ" và không khẳng định tổng chi phí đã bao gồm đầy đủ mọi khoản.
 - Nếu `prepay_fee_is_upper_bound` là `true`, nói rõ đây là mức phí tối đa dự kiến, không phải khoản phí chính xác.
@@ -64,7 +65,7 @@ Không yêu cầu xác nhận lặp lại một thông số đã được khách
 
 - Nêu ngày cập nhật từ `updated_at` theo cách tự nhiên, ví dụ: "Thông tin cập nhật ngày 16/11/2026".
 - Khi `is_sample` là `true`, phải cảnh báo rõ các số liệu chỉ mang tính minh họa, không phải mức lãi suất, phí hay điều kiện vay chính thức của ngân hàng.
-- Giải thích rằng tổng chi phí so sánh gồm tiền lãi và phí trả trước theo những khoản đã xác định. Nếu phí chưa rõ thì không khẳng định tổng chi phí đã đầy đủ.
+- Giải thích rằng tổng chi phí so sánh gồm tiền lãi, cộng phí trả trước nếu khách có nêu tháng trả trước. Nếu phí chưa rõ thì không khẳng định tổng chi phí đã đầy đủ.
 - Nhắc ngắn gọn rằng kết quả chỉ để tham khảo, không phải khuyến nghị vay hoặc cam kết phê duyệt.
 
 ### 6. Quy tắc diễn đạt cuối cùng

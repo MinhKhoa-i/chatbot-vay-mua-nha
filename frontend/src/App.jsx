@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DATA_UPDATED } from "./config.js";
 import { fmtDate } from "./lib/loan.js";
-import { getReply } from "./lib/api.js";
+import { deleteChat, getReply } from "./lib/api.js";
 import { Icon, Orb } from "./components/icons.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import Welcome from "./components/Welcome.jsx";
@@ -34,6 +34,7 @@ export default function App() {
   const [settings, setSettings] = useState(loadSettings); // cài đặt thì lưu trình duyệt (xem lib/settings.js)
   const [loanForm, setLoanForm] = useState(() => emptyForm(settings)); // chỉ giữ trong bộ nhớ như hội thoại
   const [collapsed, setCollapsed] = useState(false); // thanh bên thu gọn trên màn hình rộng
+  const [clearing, setClearing] = useState("idle"); // "idle" | "busy" | "failed" khi xóa dữ liệu trên máy chủ
   const [dialog, setDialog] = useState(null); // "history" | "settings" | "clear" | null
 
   useEffect(() => {
@@ -53,15 +54,15 @@ export default function App() {
   const patch = (id, fn) => setConvos((cs) => cs.map((c) => (c.id === id ? { ...c, messages: fn(c.messages) } : c)));
   const push = (id, m) => setConvos((cs) => cs.map((c) => (c.id === id ? { ...c, updatedAt: Date.now(), messages: [...c.messages, { id: uid(), ...m }] } : c)));
 
-  async function ask(id, text) {
+  async function ask(id, text, requestId = uid()) {
     setPendingId(id);
     try {
-      const r = await getReply({ message: text, sessionId: id });
+      const r = await getReply({ message: text, sessionId: id, requestId });
       push(id, { role: "bot", text: r.reply, estimate: r.estimate, advice: r.advice, updatedAt: r.updated_at });
     } catch (err) {
       const code = err?.code ?? "UNKNOWN";
       const [title, detail] = errorInfo(code);
-      push(id, { role: "bot", text: `${title}. ${detail}`, error: true, code, time: clock(), question: text });
+      push(id, { role: "bot", text: `${title}. ${detail}`, error: true, code, time: clock(), question: text, requestId });
     } finally {
       setPendingId((p) => (p === id ? null : p));
     }
@@ -89,8 +90,12 @@ export default function App() {
     const idx = active.messages.map((m) => m.role).lastIndexOf("user");
     if (idx < 0) return;
     const text = active.messages[idx].text;
+    // Hết giờ hoặc mất mạng: máy chủ có thể đã trả lời xong, gửi lại cùng mã để nhận đúng câu đó.
+    // Lỗi máy chủ (HTTP_...) hoặc "Tạo lại câu trả lời" thì dùng mã mới.
+    const last = active.messages.at(-1);
+    const sameRequest = last?.error && ["TIMEOUT", "NETWORK_ERROR"].includes(last.code) ? last.requestId : undefined;
     patch(active.id, (ms) => ms.slice(0, idx + 1));
-    ask(active.id, text);
+    ask(active.id, text, sameRequest);
   }
 
   const rate = (msgId, v) => patch(active.id, (ms) => ms.map((m) => (m.id === msgId ? { ...m, rating: m.rating === v ? null : v } : m)));
@@ -110,9 +115,16 @@ export default function App() {
   // Chip "Còn thiếu" trên thẻ tư vấn: điền sẵn câu vào ô chat để khách gõ tiếp số của mình
   const fill = (text) => { setDraft(text); requestAnimationFrame(() => document.getElementById("msg")?.focus()); };
   const askFromHome = (text) => { setView("chat"); send(text, true); };
-  const clearAll = () => {
-    setConvos([]); setActiveId(null); setPendingId(null); setDraft(""); setMenu(false); setDialog(null);
+  // Xóa cả trên máy chủ lẫn trong trình duyệt. Cuộc nào máy chủ chưa xóa được thì giữ lại để bấm thử lại.
+  const clearAll = async () => {
+    setClearing("busy");
+    const results = await Promise.allSettled(convos.map((c) => deleteChat(c.id)));
+    const left = new Set(convos.filter((_, i) => results[i].status === "rejected").map((c) => c.id));
+    setConvos((cs) => cs.filter((c) => left.has(c.id)));
+    setActiveId(null); setPendingId(null); setDraft(""); setMenu(false);
     clearSettings(); setSettings(DEFAULT_SETTINGS); setLoanForm(emptyForm(DEFAULT_SETTINGS));
+    setClearing(left.size ? "failed" : "idle");
+    if (!left.size) setDialog(null);
   };
   const applySettings = (s) => {
     setSettings(s); saveSettings(s); setDialog(null);
@@ -131,7 +143,8 @@ export default function App() {
       <HistoryDialog open={dialog === "history"} onClose={() => setDialog(null)} convos={convos} activeId={activeId}
         onSelect={(id) => { setActiveId(id); setDialog(null); setView("chat"); }} />
       <SettingsDialog open={dialog === "settings"} onClose={() => setDialog(null)} value={settings} onSave={applySettings} />
-      <ConfirmClearDialog open={dialog === "clear"} onClose={() => setDialog(null)} onConfirm={clearAll} count={convos.length} />
+      <ConfirmClearDialog open={dialog === "clear"} onClose={() => { setDialog(null); setClearing("idle"); }}
+        onConfirm={clearAll} count={convos.length} status={clearing} />
     </>
   );
 

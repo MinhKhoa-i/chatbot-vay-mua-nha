@@ -124,7 +124,7 @@ export function HistoryDialog({ open, onClose, convos, activeId, onSelect }) {
 
       <p className="mt-5 flex gap-2.5 rounded-xl bg-soft px-3.5 py-3 text-[13px] leading-relaxed text-muted">
         <Icon name="info" size={16} className="mt-0.5 shrink-0" />
-        Lịch sử chỉ lưu tạm trong tab trình duyệt này, tải lại trang là mất. Dùng “Xóa dữ liệu của tôi” để xóa ngay.
+        Danh sách này chỉ giữ trong tab hiện tại, tải lại trang là mất. Nội dung trò chuyện được mã hóa và lưu trên máy chủ để giữ ngữ cảnh; bấm “Xóa dữ liệu của tôi” trước khi đóng trang để xóa.
       </p>
     </Dialog>
   );
@@ -213,19 +213,25 @@ export function SettingsDialog({ open, onClose, value, onSave }) {
 }
 
 // ---- V3 - 13. Xác nhận xóa dữ liệu ----
-export function ConfirmClearDialog({ open, onClose, onConfirm, count }) {
+export function ConfirmClearDialog({ open, onClose, onConfirm, count, status = "idle" }) {
+  const busy = status === "busy";
   return (
     <Dialog open={open} onClose={onClose} labelledBy="xoa-title" width="max-w-[440px]">
       <div className="flex flex-col items-center text-center">
         <span className="grid size-14 place-items-center rounded-full bg-[#fdf1f0] text-[#c0443f]"><Icon name="trash" size={24} /></span>
         <h2 id="xoa-title" className="mt-4 text-lg font-medium">Xóa toàn bộ dữ liệu của bạn?</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          {count > 0 ? `${count} cuộc trò chuyện, ` : ""}thông tin đã nhập ở form và cài đặt trên trình duyệt này sẽ bị xóa. Thao tác này không thể hoàn tác.
+          {count > 0 ? `${count} cuộc trò chuyện (cả trên máy chủ), ` : ""}thông tin đã nhập ở form và cài đặt trên trình duyệt này sẽ bị xóa. Thao tác này không thể hoàn tác.
         </p>
+        {status === "failed" && (
+          <p role="alert" className="mt-3 rounded-xl border border-[#f1c7c4] bg-[#fdf1f0] px-4 py-3 text-sm text-[#c0443f]">
+            Còn {count} cuộc trò chuyện chưa xóa được trên máy chủ. Các cuộc này vẫn nằm trong lịch sử, bạn bấm “Thử lại” để xóa tiếp.
+          </p>
+        )}
       </div>
       <div className="mt-6 grid grid-cols-2 gap-2.5">
         <button onClick={onClose} className="rounded-xl border border-line py-3 text-sm font-medium hover:bg-soft focus-visible:outline-2 focus-visible:outline-brand">Hủy</button>
-        <button onClick={onConfirm} className="rounded-xl bg-[#c0443f] py-3 text-sm font-medium text-white hover:bg-[#a5352f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c0443f]">Xóa dữ liệu</button>
+        <button onClick={onConfirm} disabled={busy} className="rounded-xl bg-[#c0443f] py-3 text-sm font-medium text-white hover:bg-[#a5352f] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c0443f]">{busy ? "Đang xóa..." : status === "failed" ? "Thử lại" : "Xóa dữ liệu"}</button>
       </div>
     </Dialog>
   );

@@ -111,6 +111,7 @@
         "years": 25,
         "method": "annuity",
         "monthly_payment": 27261130,
+        "total_interest": 5178306708,
         "dti_percent": 68.15
       },
       {
@@ -119,15 +120,17 @@
         "years": 20,
         "method": "reducing_balance",
         "monthly_payment": 37500000,
+        "total_interest": 3012500000,
         "dti_percent": 93.75
       },
       {
         "code": "giam_khoan_vay",
-        "amount": 1657993899,
+        "amount": 1657000000,
         "years": 20,
         "method": "annuity",
-        "monthly_payment": 16000002,
-        "dti_percent": 40.0
+        "monthly_payment": 15990409,
+        "total_interest": 2180698076,
+        "dti_percent": 39.98
       },
       {
         "code": "them_nguoi_cung_tra",
@@ -489,7 +492,7 @@
         "as_of": "2026-11-26"
       }
     ],
-    "updated_at": "2026-12-08",
+    "updated_at": "2026-12-16",
     "profile": {
       "amount": 3000000000,
       "years": 20,

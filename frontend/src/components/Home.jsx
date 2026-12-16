@@ -90,6 +90,7 @@ function BankCard({ bank }) {
         <p className="text-base font-medium">{bank.short_name}</p>
         <p className="mt-0.5 text-xs leading-snug text-muted">{bank.package_name}</p>
       </div>
+      {rows.length === 0 && <p className="text-[13px] text-muted">Trang sản phẩm chưa công bố lãi suất, mức vay và thời hạn cụ thể.</p>}
       <dl className="flex flex-col gap-2 text-[13px]">
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-3 border-b border-dashed border-line pb-2 last:border-0 last:pb-0">
@@ -169,7 +170,7 @@ export default function Home({ onChat, onForm, onAsk }) {
               </p>
             )}
             <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted">
-              {["Không cần họ tên, số CCCD", "Không lưu lại dữ liệu bạn nhập", "Số liệu kèm ngày cập nhật"].map((t) => (
+              {["Không cần họ tên, số CCCD", "Xóa được dữ liệu trò chuyện", "Số liệu kèm ngày cập nhật"].map((t) => (
                 <li key={t} className="flex items-center gap-1.5"><Icon name="check" size={15} strokeWidth={2} className="text-brand" />{t}</li>
               ))}
             </ul>

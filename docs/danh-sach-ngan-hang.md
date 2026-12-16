@@ -2,7 +2,7 @@
 
 > **Tài liệu phục vụ Dự án:** Chatbot Tư vấn Vay Mua Nhà  
 > **Người thực hiện:** Vương (Nhóm Dữ liệu)  
-> **Ngày rà soát & cập nhật:** 16/11/2026 (cập nhật phiên bản 1.5.0 ngày 02/12/2026)  
+> **Ngày rà soát & cập nhật:** 16/11/2026 (cập nhật phiên bản 1.5.0 ngày 02/12/2026; phiên bản 1.6.0 ngày 16/12/2026, xem mục 1.1)  
 > **Trạng thái:** Hoàn thành Phần B (Việc 12 tuần 3: floating_reference, promotions.offers, nhóm fees, hồ sơ riêng, ngưỡng tham khảo và chi phí mua nhà)
 
 ---
@@ -24,6 +24,13 @@ Tất cả thông số đã được đối chiếu trực tiếp từ website c
 | 7 | **VPBank** | 16/11/2026 | [vpbank.com.vn](https://www.vpbank.com.vn/uu-dai/retail/loans-promotion-category/vay-uu-dai-mua-nha-cho-nguoi-tre-duoi-35-tuoi) | Chương trình ưu đãi người trẻ: nêu "lãi suất từ 5,2%/năm", cố định linh hoạt đến 24 tháng, thời hạn tối đa 25 năm, **không công bố thời hạn tối thiểu và không ghép mức 5,2% với kỳ cố định cụ thể**. | Để `null` các trường lãi suất. `min_loan_term_years` để `null` (không có quy định tối thiểu). Phí trả trước tối đa 2,5% (năm 1-4) và 0% (từ năm 5) (`tiers` có 2 bậc). |
 | 8 | **ACB** | 16/11/2026 | [acb.com.vn](https://acb.com.vn/vay-von/vay-mua-nha-dat) | Trang sản phẩm nêu phương thức trả linh hoạt, **không công bố mức lãi suất ưu đãi, biên độ thả nổi hay biểu phí phạt cụ thể**. | Để `null` các trường lãi suất do ngân hàng không công bố trên trang sản phẩm. Biểu phí chi tiết không công bố (`tiers = []`). |
 
+### 1.1. Đối chiếu hạn mức và điều kiện vay ngày 16/12/2026 (phiên bản 1.6.0)
+
+- **Sửa theo trang nguồn:** Techcombank 45 năm (trước ghi 35), ân hạn 60 tháng (trước ghi 24), mốc 70 tuổi là tuổi tại thời điểm vay nên `max_age_at_loan_end = null`. MB Bank 35 năm, 60 tháng không trả gốc, tối đa 10 tỷ đồng theo gói MB Dream Home (bản trước tự mâu thuẫn: 30 năm, 24 tháng). BIDV bổ sung mức xử lý 03 ngày làm việc cho khoản vay không qua thẩm định rủi ro.
+- **Để `null` vì không chỉ ra được nguồn:** thu nhập tối thiểu của 7 ngân hàng (trừ MB Bank); số tiền vay tối thiểu của cả 8 ngân hàng; tỷ lệ vay của Vietcombank, BIDV, VietinBank, Agribank, ACB; ân hạn gốc của Vietcombank, BIDV, VietinBank, Agribank, VPBank; tuổi của BIDV, VietinBank, Agribank, VPBank; tuổi tối đa và thời hạn vay của ACB; thời gian xử lý của các ngân hàng trừ BIDV, VPBank. Một số ưu đãi kèm theo và yêu cầu chung không có trên trang cũng được bỏ.
+- **Đã xác nhận giữ nguyên:** lãi ưu đãi BIDV 9,0%/9,5%/10,0% (trang ghi "Lãi suất cập nhật tại thời điểm 17/9/2026"); MB Bank tỷ lệ 80% TSBĐ, thu nhập từ 10 triệu đồng/tháng và giới hạn tuổi (trang ghi "Khách hàng từ 23 đến 40 tuổi tại thời điểm vay vốn và không quá 75 tuổi khi kết thúc khoản vay").
+- **Sau khi đổi dữ liệu:** chạy lại `ai_service/scripts/ingest_banks.py` để kho tri thức khớp với JSON.
+
 ---
 
 ## 2. Tiêu chí lựa chọn ngân hàng
@@ -32,7 +39,7 @@ Tất cả thông số đã được đối chiếu trực tiếp từ website c
 
 1. **Thị phần & Uy tín tín dụng bất động sản:** Gồm nhóm 4 ngân hàng thương mại có vốn Nhà nước (Big 4: Vietcombank, BIDV, VietinBank, Agribank) và nhóm 4 ngân hàng TMCP tư nhân hàng đầu có quy mô gói vay bán lẻ lớn (Techcombank, MB Bank, VPBank, ACB).
 2. **Tính công khai & Minh bạch của nguồn dữ liệu:** Ngân hàng có cổng thông tin điện tử chính thức, đăng tải công khai biểu mẫu, quy trình, điều kiện vay, hạn mức, thời hạn và lãi suất các gói vay mua nhà.
-3. **Đa dạng về chính sách vay:** Bao gồm các gói vay với đa dạng phương thức trả nợ (gốc đều lãi giảm dần, niên kim cố định), thời hạn vay từ 20 đến 35 năm, tỷ lệ tài trợ LTV từ 70% đến 100%.
+3. **Đa dạng về chính sách vay:** Bao gồm các gói vay với đa dạng phương thức trả nợ (gốc đều lãi giảm dần, niên kim cố định), thời hạn vay tối đa từ 25 đến 45 năm, tỷ lệ cho vay công bố từ 80% giá trị tài sản bảo đảm đến 100% giá trị hợp đồng.
 4. **Sự tương thích với dữ liệu hiện có của dự án:** Kết nối liền mạch với các tài liệu quy trình vay ([quy-trinh-vay.md](quy-trinh-vay.md)) và bộ câu hỏi thường gặp ([faq.json](../data/faq.json)).
 
 ---
@@ -41,14 +48,14 @@ Tất cả thông số đã được đối chiếu trực tiếp từ website c
 
 | STT | Mã NH | Tên thương mại | Tên đầy đủ | Tên sản phẩm / Gói vay | Nguồn website chính thức (Trang sản phẩm) | Lãi suất ưu đãi tham khảo* | LTV tối đa | Thời hạn tối đa |
 |:---:|:---:|:---|:---|:---|:---|:---:|:---:|:---:|
-| 1 | **VCB** | Vietcombank | Ngân hàng TMCP Ngoại thương Việt Nam | Nhà Mới An Cư (nhà tại dự án đã có Giấy chứng nhận) | [vietcombank.com.vn](https://www.vietcombank.com.vn/vi-VN/KHCN/Truy-cap-nhanh/Tin-noi-bat/Articles/2026/10/15/Nha-moi-an-cu) | 9,0%/năm (12 tháng đầu, điều kiện chương trình) | 70% TSBĐ chính (tới 100% nếu có TSBĐ độc lập bổ sung) | 35 năm |
-| 2 | **BIDV** | BIDV | Ngân hàng TMCP Đầu tư và Phát triển Việt Nam | Vay nhu cầu nhà ở (Gói Ngôi nhà đầu tiên) | [bidv.com.vn](https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan) | 9,0%/12T; 9,5%/18T; 10,0%/24T (kèm điều kiện kỳ hạn tối thiểu) | 80% TSBĐ (100% nếu có TSBĐ bổ sung) | 30 năm |
-| 3 | **TCB** | Techcombank | Ngân hàng TMCP Kỹ Thương Việt Nam | Vay mua bất động sản có Giấy chứng nhận | [techcombank.com](https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o) | Nêu "từ 3,99%/năm", không công bố lãi suất chuẩn theo kỳ | 80% TSBĐ | 35 năm |
-| 4 | **CTG** | VietinBank | Ngân hàng TMCP Công Thương Việt Nam | Cho vay nhận quyền sử dụng đất, mua, xây dựng, sửa chữa nhà | [vietinbank.vn](https://www.vietinbank.vn/ca-nhan/san-pham-dich-vu/cho-vay/cho-vay-nhan-quyen-su-dung-dat-mua-xay-dung-sua-chua-nha-va-hoac-cong-trinh-xay-dung-30-html) | Chưa công bố lãi suất cụ thể trên web | 70% TSBĐ (100% nếu có TSBĐ bổ sung) | 35 năm |
-| 5 | **VBA** | Agribank | Ngân hàng Nông nghiệp và PTNT Việt Nam | Vay mua nhà ở thương mại | [agribank.com.vn](https://www.agribank.com.vn/vn/ca-nhan/san-pham-dich-vu/vay-von-agribank/vay-nha-o-thuong-mai) | Chưa công bố lãi suất gói mua nhà trên web | 70% TSBĐ (100% nếu có TSBĐ bổ sung) | 35 năm |
-| 6 | **MB** | MB Bank | Ngân hàng TMCP Quân Đội | Cho vay mua nhà đất, căn hộ dự án (Gói MB Dream Home) | [mbbank.com.vn](https://www.mbbank.com.vn/26/36/san-pham/cho-vay) | Chưa công bố lãi suất cụ thể trên web | 80% TSBĐ | 30 năm |
+| 1 | **VCB** | Vietcombank | Ngân hàng TMCP Ngoại thương Việt Nam | Nhà Mới An Cư (nhà tại dự án đã có Giấy chứng nhận) | [vietcombank.com.vn](https://www.vietcombank.com.vn/vi-VN/KHCN/Truy-cap-nhanh/Tin-noi-bat/Articles/2026/10/15/Nha-moi-an-cu) | 9,0%/năm (12 tháng đầu, điều kiện chương trình) | Chưa công bố tỷ lệ riêng (trang ghi tới 100% giá trị căn nhà) | 35 năm |
+| 2 | **BIDV** | BIDV | Ngân hàng TMCP Đầu tư và Phát triển Việt Nam | Vay nhu cầu nhà ở (Gói Ngôi nhà đầu tiên) | [bidv.com.vn](https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan) | 9,0%/12T; 9,5%/18T; 10,0%/24T (kèm điều kiện kỳ hạn tối thiểu) | Chưa có nguồn (trang ghi tới 100% giá trị hợp đồng, tùy TSBĐ) | 30 năm |
+| 3 | **TCB** | Techcombank | Ngân hàng TMCP Kỹ Thương Việt Nam | Vay mua bất động sản có Giấy chứng nhận | [techcombank.com](https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o) | Nêu "từ 3,99%/năm", không công bố lãi suất chuẩn theo kỳ | 80% TSBĐ | 45 năm |
+| 4 | **CTG** | VietinBank | Ngân hàng TMCP Công Thương Việt Nam | Cho vay nhận quyền sử dụng đất, mua, xây dựng, sửa chữa nhà | [vietinbank.vn](https://www.vietinbank.vn/ca-nhan/san-pham-dich-vu/cho-vay/cho-vay-nhan-quyen-su-dung-dat-mua-xay-dung-sua-chua-nha-va-hoac-cong-trinh-xay-dung-30-html) | Chưa công bố lãi suất cụ thể trên web | Chưa công bố (trang ghi tới 100% nhu cầu vốn) | 35 năm |
+| 5 | **VBA** | Agribank | Ngân hàng Nông nghiệp và PTNT Việt Nam | Vay mua nhà ở thương mại | [agribank.com.vn](https://www.agribank.com.vn/vn/ca-nhan/san-pham-dich-vu/vay-von-agribank/vay-nha-o-thuong-mai) | Chưa công bố lãi suất gói mua nhà trên web | Chưa công bố (trang ghi tới 100% giá trị hợp đồng/phương án) | 35 năm |
+| 6 | **MB** | MB Bank | Ngân hàng TMCP Quân Đội | Cho vay mua nhà đất, căn hộ dự án (Gói MB Dream Home) | [mbbank.com.vn](https://www.mbbank.com.vn/26/36/san-pham/cho-vay) | Chưa công bố lãi suất cụ thể trên web | 80% TSBĐ | 35 năm |
 | 7 | **VPB** | VPBank | Ngân hàng TMCP Việt Nam Thịnh Vượng | Ưu đãi vay mua nhà VPBank (chương trình khách hàng trẻ) | [vpbank.com.vn](https://www.vpbank.com.vn/uu-dai/retail/loans-promotion-category/vay-uu-dai-mua-nha-cho-nguoi-tre-duoi-35-tuoi) | Nêu "từ 5,2%/năm", không ghép mức với kỳ cố định cụ thể | 80% giá trị căn nhà | 25 năm (không quy định tối thiểu) |
-| 8 | **ACB** | ACB | Ngân hàng TMCP Á Châu | Vay Mua Nhà Đất | [acb.com.vn](https://acb.com.vn/vay-von/vay-mua-nha-dat) | Chưa công bố lãi suất cụ thể trên web | 80% TSBĐ | 30 năm |
+| 8 | **ACB** | ACB | Ngân hàng TMCP Á Châu | Vay Mua Nhà Đất | [acb.com.vn](https://acb.com.vn/vay-von/vay-mua-nha-dat) | Chưa công bố lãi suất cụ thể trên web | Chưa công bố | Chưa công bố |
 
 *\*Lưu ý: Mức "từ" chỉ mang tính tham khảo trong phạm vi chương trình. Nếu không đủ dữ liệu lãi suất sau ưu đãi thì không thể tính tổng chi phí toàn kỳ theo đúng chuẩn tài chính.*
 
@@ -63,27 +70,27 @@ Tất cả thông số đã được đối chiếu trực tiếp từ website c
 * **Các trường dữ liệu trích xuất:**
   * Lãi suất ưu đãi: 9,0%/năm trong 12 tháng đầu theo chương trình Nhà Mới An Cư cho nhà dự án đã có Giấy chứng nhận (áp dụng HĐ ký mới từ 14/10/2026).
   * Lãi suất sau ưu đãi: Trang chương trình không công bố biên độ hay lãi thả nổi cụ thể → để `null`.
-  * Hạn mức: Tối đa 70% giá trị TSBĐ là chính ngôi nhà mua; lên tới 100% nếu có thêm TSBĐ độc lập bổ sung.
-  * Thời hạn vay: Tối đa 35 năm, tối thiểu 3 năm.
+  * Hạn mức: Trang ghi tới 100% giá trị căn nhà, không nêu tỷ lệ khi chỉ thế chấp chính căn nhà → `max_ltv_percent = null`. Tối đa 50 tỷ đồng/khoản và tuổi 18–75 khi kết thúc khoản vay theo [trang Vay mua nhà đất](https://www.vietcombank.com.vn/vi-VN/KHCN/SPDV/Vay/Vay-mua-nha-dat) (kiểm tra ngày 16/12/2026).
+  * Thời hạn vay: Tối đa 35 năm; thời hạn tối thiểu chưa công bố.
   * Phí trả nợ trước hạn: Nguồn không công bố biểu chi tiết theo từng năm → `tiers = []`.
 
 ---
 
 ### 4.2. BIDV (BIDV)
-* **Đặc điểm chính:** Gói vay đa dạng, thời gian phê duyệt cam kết tối đa 05 ngày làm việc. Chương trình nổi bật: "Ngôi nhà đầu tiên".
+* **Đặc điểm chính:** Gói vay đa dạng, thời gian xử lý tối đa 03 ngày làm việc (không qua thẩm định rủi ro) hoặc 05 ngày làm việc (qua thẩm định rủi ro). Chương trình nổi bật: "Ngôi nhà đầu tiên".
 * **Nguồn dữ liệu trực tiếp:**
   * Thông báo gói ưu đãi: [BIDV Gói vay ưu đãi Ngôi nhà đầu tiên](https://bidv.com.vn/bidv/ca-nhan/khuyen-mai/san-pham-vay/bidv-trien-khai-goi-vay-uu-dai-ngoi-nha-dau-tien-danh-cho-khach-hang-ca-nhan) (kiểm tra ngày 16/11/2026, thông tin gốc ban hành 17/09/2026)
 * **Các trường dữ liệu trích xuất:**
   * Lãi suất ưu đãi: 9,0%/12 tháng (kỳ hạn vay tối thiểu 36 tháng); 9,5%/18 tháng hoặc 10,0%/24 tháng (kỳ hạn vay tối thiểu 60 tháng).
   * Lãi suất sau ưu đãi: Nguồn chương trình không công bố lãi suất thả nổi hoặc biên độ → để `null`.
-  * Hạn mức: Tối đa 80% giá trị tài sản bảo đảm, lên tới 100% phương án nếu có TSBĐ độc lập bổ sung.
+  * Hạn mức: Trang Vay nhu cầu nhà ở ghi tới 100% giá trị hợp đồng/phương án, phụ thuộc giá trị TSBĐ; mức 80% ở bản trước không có nguồn → `max_ltv_percent = null`.
   * Thời hạn vay: Tối đa 30 năm (360 tháng), tối thiểu 3 năm.
   * Phí trả nợ trước hạn: Nguồn không công bố biểu chi tiết theo từng năm → `tiers = []`.
 
 ---
 
 ### 4.3. Techcombank (TCB)
-* **Đặc điểm chính:** Đón đầu công nghệ phê duyệt trực tuyến, thời hạn vay lên tới 35 năm, ân hạn nợ gốc lên tới 24 tháng.
+* **Đặc điểm chính:** Đón đầu công nghệ phê duyệt trực tuyến, thời hạn vay mua nhà ở lên tới 45 năm, miễn trả nợ gốc tới 60 tháng (mua để tích sản: 15 năm, 120 tháng). Người vay không quá 70 tuổi **tại thời điểm vay**.
 * **Nguồn dữ liệu trực tiếp:**
   * Trang sản phẩm: [Techcombank Vay mua bất động sản có GCN](https://techcombank.com/khach-hang-ca-nhan/vay/vay-mua-nha/vay-mua-nha-o) (kiểm tra ngày 16/11/2026)
 * **Lý do để lãi suất null:** Trang sản phẩm hiện chỉ quảng bá câu từ "lãi suất cố định chỉ từ 3,99%/năm" và "thời gian cố định linh hoạt lên đến 24 tháng" áp dụng cho khách hàng phân hạng hội viên. Trang **không công bố lãi suất ưu đãi chuẩn** áp dụng phổ thông, không ghép mức 3,99% với kỳ hạn cụ thể và không công bố lãi suất sau ưu đãi. Bản dữ liệu cũ (6.8%/12 tháng) là số liệu ước lượng trước đây không còn hiện diện trên trang web; để tuân thủ nguyên tắc "không tự ước lượng", toàn bộ trường lãi suất để `null`.

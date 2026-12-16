@@ -47,9 +47,10 @@ def bank_compare_numbers_match(
     """shortcut: checks numeric values, not bank/field associations; render facts for that guarantee."""
     amounts = (
         session.amount, session.years, session.property_value,
-        session.prepay_month, session.grace_period_months,
+        session.prepay_month, session.grace_period_months or None,
         *(value for bank in result.ranked for value in (
-            bank.total_cost, bank.total_interest, bank.prepay_fee, bank.first_payment,
+            bank.total_cost, bank.total_interest, bank.first_payment,
+            bank.prepay_fee if session.prepay_month is not None else None,
         )),
     )
     rates = (

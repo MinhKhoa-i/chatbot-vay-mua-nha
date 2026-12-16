@@ -5,6 +5,16 @@ Tiền trả hằng tháng theo các kịch bản lãi suất:
 
 {residual_line}
 
+{requested_lines}
+
+{risk_line}
+
+{alternative_lines}
+
+{guidance_lines}
+
+Hồ sơ thường gồm: đề nghị vay, giấy tờ nhân thân, chứng minh thu nhập, giấy tờ mua nhà và tài sản bảo đảm. Danh mục cụ thể do ngân hàng yêu cầu.
+
 {missing_line}
 
 {assumption_line}

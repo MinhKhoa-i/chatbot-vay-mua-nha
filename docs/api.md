@@ -11,9 +11,9 @@ Hợp đồng chung giữa Frontend, Backend, AI service, Tài chính và Dữ l
 Trình duyệt ──► frontend (Vite, :5173)
                   │  POST /api/chat, GET /api/banks, POST /api/banks/rank
                   ▼
-              backend (FastAPI, :8000)  ◄──── POST /api/estimate, /api/banks/rank, /api/advise ──── ai_service (FastAPI, :8001)
+              backend (FastAPI, :8000)  ◄──── POST /api/estimate, /api/banks/rank, /api/advise, /api/limit, /api/interest ──── ai_service (FastAPI, :8001)
                   │                                                                              │
-                  └── backend/finance/calculator.py, ranking.py, advice.py                       └── PostgreSQL + pgvector (:5432)
+                  └── backend/finance/calculator.py, ranking.py, advice.py, limits.py                       └── PostgreSQL + pgvector (:5432)
                   └── data/banks_sample.json
 ```
 
@@ -64,6 +64,9 @@ Gửi lên:
 |---|---|---|---|
 | `message` | string | Có | 1–1000 ký tự |
 | `session_id` | string | Không | UUID v4 của cuộc trò chuyện |
+| `client_request_id` | string | Không | UUID v4 của tin nhắn. Gửi lại **cùng mã** khi bấm "Thử lại" sau lỗi mạng hoặc hết giờ thì `ai_service` trả câu trả lời đã lưu nếu lượt trước thật ra đã xong, không ghi trùng tin nhắn |
+
+Trước khi gửi `message` cho `ai_service`, backend thay dãy 12 chữ số bắt đầu bằng 0 (số căn cước, kể cả khi viết cách bằng dấu cách, dấu chấm, gạch ngang) bằng `[đã ẩn số căn cước]`.
 
 Trả về:
 
@@ -294,7 +297,7 @@ Trả về:
 
 | Trường | Ghi chú |
 |---|---|
-| `ranked` | Ngân hàng phù hợp, từ rẻ đến đắt. Ngân hàng chưa rõ phí trả trước (`total_cost: null`) xếp sau, theo `total_interest` |
+| `ranked` | Ngân hàng phù hợp, từ rẻ đến đắt. Điều kiện `null` trong dữ liệu (chưa công bố) được bỏ qua khi lọc, riêng ân hạn gốc `null` thì bị loại nếu `grace_period_months` > 0. Ngân hàng chưa rõ phí trả trước (`total_cost: null`) xếp sau, theo `total_interest` |
 | `total_cost` | Tiền lãi + phí trả trước (VND). `null` nếu phí trả trước chưa rõ |
 | `total_interest` | Tiền lãi đến tháng trả hết nợ (hoặc cả kỳ hạn) |
 | `prepay_fee` | Phí trả trước (VND); `0` khi không trả trước; `null` nếu chưa rõ. `prepay_fee_is_upper_bound: true` = đây là mức tối đa |
@@ -374,9 +377,9 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
     ]
   },
   "alternatives": [
-    { "code": "keo_dai_thoi_han",   "amount": 3000000000, "years": 25, "method": "annuity",          "monthly_payment": 27261130, "dti_percent": 68.15 },
-    { "code": "tra_goc_deu",        "amount": 3000000000, "years": 20, "method": "reducing_balance", "monthly_payment": 37500000, "dti_percent": 93.75 },
-    { "code": "giam_khoan_vay",     "amount": 1657993899, "years": 20, "method": "annuity",          "monthly_payment": 16000002, "dti_percent": 40.0 },
+    { "code": "keo_dai_thoi_han",   "amount": 3000000000, "years": 25, "method": "annuity",          "monthly_payment": 27261130, "total_interest": 5178306708, "dti_percent": 68.15 },
+    { "code": "tra_goc_deu",        "amount": 3000000000, "years": 20, "method": "reducing_balance", "monthly_payment": 37500000, "total_interest": 3012500000, "dti_percent": 93.75 },
+    { "code": "giam_khoan_vay",     "amount": 1657000000, "years": 20, "method": "annuity",          "monthly_payment": 15990409, "total_interest": 2180698076, "dti_percent": 39.98 },
     { "code": "them_nguoi_cung_tra", "extra_monthly_income": 32376823 }
   ],
   "repayment_schedules": {
@@ -410,17 +413,17 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
 | `rate_scenarios` | Luôn có 3 phần tử: `co_so`, `lai_tang_2`, `lai_tang_4` (mức tăng lấy từ `stress_test`). Lãi tăng áp vào lãi **sau** ưu đãi; lãi ưu đãi giữ nguyên. `max_payment` = `max(payment)` của `schedule()` như `/api/estimate`. `dti_percent` = (`max_payment` + `existing_monthly_debt`) / `monthly_income` × 100, làm tròn 2 chữ số; `null` nếu thiếu thu nhập |
 | `income_scenarios` | Thu nhập giảm theo `income_drop` (#105), tính với lãi cơ sở. `[]` nếu thiếu thu nhập. `residual` `null` nếu thiếu chi tiêu |
 | `residual_monthly` | Thu nhập − `max_payment` (cơ sở) − nợ khác − chi tiêu. `null` nếu thiếu thu nhập hoặc chi tiêu |
-| `min_residual` | Tiền còn lại tối thiểu theo số người trong hộ (1 + `dependents`), từ `min_residual_income` (#105). `null` nếu thiếu `dependents` hoặc dữ liệu |
+| `min_residual` | Tiền còn lại tối thiểu theo số người trong hộ (1 + `dependents`), từ `min_residual_income` (#105). Chưa có `dependents` mà đã tính được `residual_monthly` thì dùng mức cho một người (mức thấp nhất). `null` nếu thiếu cả hai hoặc thiếu dữ liệu |
 | `ltv_percent` | `amount` / `property_value` × 100, làm tròn 2 chữ số. `null` nếu thiếu giá nhà |
 | `age_at_maturity` | `age` + `years`. `null` nếu thiếu tuổi |
-| `banks_age_exceeded` | `id` các ngân hàng có `eligibility.max_age_at_loan_end` nhỏ hơn `age_at_maturity`. Có `preferred_bank` thì chỉ xét ngân hàng đó |
+| `banks_age_exceeded` | `id` các ngân hàng có `eligibility.max_age_at_loan_end` nhỏ hơn `age_at_maturity`. Có `preferred_bank` thì chỉ xét ngân hàng đó. Ngân hàng có trường này `null` (chưa công bố) không nằm trong danh sách, điều đó không có nghĩa là chấp nhận mọi độ tuổi |
 | `emergency_fund` | `months` = `emergency_fund.recommended_months`; `amount` = `months` × (`max_payment` + nợ khác + chi tiêu). `amount` `null` nếu thiếu chi tiêu. `current` = `emergency_savings`; `shortfall` = max(`amount` − `current`, 0), `null` nếu thiếu một trong hai |
 | `existing_debt_end` | Khi có `existing_debt_months` và `existing_monthly_debt` > 0: `months`, `dti_percent` (chỉ còn `max_payment` cơ sở) và `residual_monthly` (cộng lại khoản nợ đã trả xong) sau khi hết nợ hiện có. Ngược lại `null`. Không đổi `rating` |
 | `required.min_monthly_income` | Thu nhập tối thiểu để DTI (cơ sở) không vượt ngưỡng an toàn `dti.safe_range.max_percent` |
 | `required.min_property_value` | `amount` / (`ltv.standard_secured.max_percent` / 100) |
 | `required.min_own_capital` | `property_value` × `equity_ratio.recommended_min_percent` / 100. `null` nếu thiếu giá nhà |
 | `upfront_costs` | Chi phí **người mua** thường trả khi mua nhà, từ `data/chi_phi_mua_nha.json` (không tính khoản người bán trả như thuế TNCN). Khoản chưa có mức chung thì `amount: null`; `total_known` chỉ cộng khoản có số. `null` cả object nếu thiếu giá nhà. File hiện chỉ có mô tả bằng chữ, nên #105 cần thêm trường số: `rate_percent` (lệ phí trước bạ 0,5%) và bậc phí công chứng theo Thông tư 257/2016/TT-BTC |
-| `alternatives` | Có thể có các mã: `keo_dai_thoi_han` (thêm 5 năm, tối đa 35; có `age` thì không quá tuổi tối đa khi đáo hạn `max_age_at_loan_end` cao nhất trong các ngân hàng, hoặc của `preferred_bank`; không kéo dài được thì bỏ mã này, #143), `tra_goc_deu` (khi đang chọn trả đều; `monthly_payment` là tháng cao nhất), `giam_khoan_vay` (hạn mức theo DTI an toàn bằng `max_loan()`), `them_nguoi_cung_tra` (thu nhập cần thêm để DTI về ngưỡng an toàn). Thiếu thu nhập thì chỉ có 2 mã đầu, `dti_percent` `null` |
+| `alternatives` | Có thể có các mã: `keo_dai_thoi_han` (thêm 5 năm, tối đa 35; có `age` thì không quá tuổi tối đa khi đáo hạn `max_age_at_loan_end` cao nhất trong các ngân hàng, hoặc của `preferred_bank`; không kéo dài được thì bỏ mã này, #143), `tra_goc_deu` (khi đang chọn trả đều; `monthly_payment` là tháng cao nhất), `giam_khoan_vay` (hạn mức theo DTI an toàn bằng `max_loan()`, làm tròn xuống triệu đồng), `them_nguoi_cung_tra` (thu nhập cần thêm để DTI về ngưỡng an toàn). Ba mã đầu có `total_interest` = tổng lãi cả kỳ của chính phương án đó. Thiếu thu nhập thì chỉ có 2 mã đầu, `dti_percent` `null` |
 | `repayment_schedules` | Lịch trả nợ gộp theo năm của **cả hai** phương thức (`annuity`, `reducing_balance`) ở lãi cơ sở (có ưu đãi thì tính cả ưu đãi), mỗi năm: `year`, `first_payment` (khoản trả tháng đầu của năm), `total_paid`, `total_interest` (cộng 12 tháng của `schedule()`), `balance` (dư nợ cuối năm). Dùng khi khách hỏi chọn phương thức (#143, HS-10) |
 | `missing_fields` | Trường còn thiếu, **theo thứ tự nên hỏi**: `monthly_income` → `monthly_expenses`, `dependents` → `property_value`, `own_capital` → `age`, `income_type`. Luồng chat hỏi tối đa 2 trường mỗi lượt |
 | `assumptions` | Mọi giả định và ngưỡng đã dùng: `code`, `value`, `source`, `as_of` |
@@ -438,6 +441,66 @@ Trả về: ví dụ vay 3 tỷ, 20 năm, trả đều, chưa nói lãi (dùng l
 **Mã lý do:** `THIEU_THU_NHAP`, `THIEU_CHI_TIEU`, `DTI_VUOT_NGUONG_AN_TOAN`, `DTI_VUOT_NGUONG`, `DTI_VUOT_NGUONG_KHI_LAI_TANG_2`, `DTI_VUOT_NGUONG_KHI_LAI_TANG_4`, `DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_20`, `DTI_VUOT_NGUONG_KHI_THU_NHAP_GIAM_30`, `TIEN_CON_LAI_AM`, `TIEN_CON_LAI_DUOI_TOI_THIEU`, `LTV_VUOT_NGUONG`, `VON_TU_CO_DUOI_KHUYEN_NGHI`, `TUOI_VUOT_KHI_DAO_HAN`, `THU_NHAP_KHONG_DEU`, `DU_PHONG_DUOI_KHUYEN_NGHI` (`emergency_fund.shortfall` > 0, không đổi `rating`). Thêm mã mới thì sửa bảng này trong cùng PR.
 
 Lỗi: sai kiểu, thiếu `amount`/`years` hoặc ngoài khoảng → `422` danh sách lỗi; `calculator.py` từ chối (ví dụ ưu đãi dài hơn kỳ hạn) hoặc `preferred_bank` không có trong dữ liệu → `422` với `detail` là một câu tiếng Việt.
+
+### 3.7. `POST /api/limit`
+
+Tính hạn mức vay theo các giới hạn **khách tự nêu** (phần trăm giá trị tài sản, phần trăm thu nhập). Backend không tự thêm ngưỡng nào, nên kết quả chỉ đúng theo giả định của khách, không phải hạn mức ngân hàng duyệt. Code: `backend/finance/limits.py`. `ai_service` gọi khi khách hỏi hạn mức trong chat.
+
+| Trường | Kiểu | Bắt buộc | Ghi chú |
+|---|---|---|---|
+| `offers` | mảng, tối đa 5 | Không | Mỗi phần tử `{ "name": chuỗi hoặc null, "caps": [...] }`; `caps` có 1–4 giới hạn `{ "basis": "purchase_price" \| "appraised_value", "value": VND, "percent": % }` |
+| `desired_amount`, `purchase_price`, `own_capital` | số nguyên VND | Không | Để tính phần vượt hạn mức, tiền tự trả và phần vốn còn thiếu |
+| `monthly_income`, `max_dti_percent`, `years`, `rates` | | Không | Đủ cả bốn thì tính thêm hạn mức theo thu nhập ở từng mức lãi (tối đa 4 mức) |
+| `existing_monthly_debt` | số nguyên VND | Không, mặc định `0` | |
+| `method` | `annuity` \| `reducing_balance` | Không, mặc định `annuity` | |
+
+Ví dụ: giá mua 3 tỷ, định giá 2,5 tỷ, cho vay tối đa 80% giá định giá, muốn vay 2,2 tỷ, có 800 triệu. Kết quả (kèm `input` chép lại dữ liệu gửi lên):
+
+```json
+{
+  "offers": [
+    {
+      "name": null,
+      "caps": [
+        {
+          "basis": "appraised_value",
+          "value": 2500000000,
+          "percent": 80.0,
+          "amount": 2000000000
+        }
+      ],
+      "by_asset": 2000000000,
+      "by_rate": [],
+      "max_loan": 2000000000,
+      "over_desired": 200000000,
+      "cash_needed": 1000000000,
+      "cash_shortfall": 200000000
+    }
+  ],
+  "best": null,
+  "payment_capacity": null,
+  "desired_ltv_percent": 73.33,
+  "updated_at": "2026-10-31"
+}
+```
+
+| Trường | Ý nghĩa |
+|---|---|
+| `offers[].by_asset` | Hạn mức theo tài sản: mức **nhỏ nhất** trong các `caps` |
+| `offers[].by_rate` | Theo từng mức lãi: `by_income`, `max_loan` và `limited_by` (`asset` hoặc `income`) |
+| `offers[].max_loan` | Hạn mức cuối; nhiều mức lãi thì lấy mức thấp nhất |
+| `offers[].over_desired`, `cash_needed`, `cash_shortfall` | Phần muốn vay vượt hạn mức, phần giá mua phải tự trả, phần vốn còn thiếu; thiếu dữ liệu thì `null` |
+| `best` | Khi có từ 2 đề nghị: tên đề nghị có hạn mức cao hơn và phần chênh; bằng nhau thì `null` |
+| `payment_capacity` | Số tiền còn dành được mỗi tháng cho khoản vay mới |
+| `desired_ltv_percent` | Số tiền muốn vay trên giá mua (%) |
+
+Không đủ dữ liệu cho hạn mức nào thì trả `422` kèm một câu tiếng Việt.
+
+### 3.8. `POST /api/interest`
+
+Tiền lãi của **một kỳ** tính theo số ngày: `balance × rate / 100 × days / day_basis`, làm tròn đồng. Khác `POST /api/estimate`, nơi lãi tháng bằng lãi năm chia 12.
+
+Gửi lên `{ "balance": 1200000000, "rate": 9, "days": 30, "day_basis": 365 }`; `days` từ 1 đến 366, `day_basis` là `365` (mặc định) hoặc `360`. Trả về các trường đó kèm `interest` và `updated_at`; với ví dụ trên `interest` = `8876712`.
 
 ## 4. AI service (`http://localhost:8001`)
 
@@ -460,7 +523,11 @@ Gửi tin nhắn:
 { "client_request_id": "<uuid v4, mỗi tin nhắn một mã>", "text": "Hồ sơ vay mua nhà gồm gì?" }
 ```
 
-`ai_service` gọi `POST {LOAN_BACKEND_BASE_URL}/api/estimate` khi khách nhờ tính khoản vay. `LOAN_BACKEND_BASE_URL` đặt trong `ai_service/.env`, mặc định `http://127.0.0.1:8000`. Bot hỏi đủ số tiền vay, thời hạn, phương thức trả nợ (`annuity` hoặc `reducing_balance`), có lãi ưu đãi hay không (nếu có: `promo_rate` và `promo_duration_months`) và lãi suất (`rate`; có ưu đãi thì là lãi sau ưu đãi). Khách xác nhận xong, bot gửi đủ `amount`, `years`, `rate`, `method`, `promo_rate`, `promo_duration_months`, rồi kiểm tra response trả lại đúng các giá trị này. Chưa hỗ trợ ân hạn nợ gốc, trả trước, phí và hạn mức vay qua chat.
+`ai_service` gọi `POST {LOAN_BACKEND_BASE_URL}/api/estimate` khi khách nhờ tính khoản vay. `LOAN_BACKEND_BASE_URL` đặt trong `ai_service/.env`, mặc định `http://127.0.0.1:8000`. Bot hỏi đủ số tiền vay, thời hạn, phương thức trả nợ (`annuity` hoặc `reducing_balance`), có lãi ưu đãi hay không (nếu có: `promo_rate` và `promo_duration_months`) và lãi suất (`rate`; có ưu đãi thì là lãi sau ưu đãi). Khách xác nhận xong, bot gửi đủ `amount`, `years`, `rate`, `method`, `promo_rate`, `promo_duration_months`, rồi kiểm tra response trả lại đúng các giá trị này. Chưa hỗ trợ tính phí trả trước qua chat.
+
+Khi khách hỏi hạn mức theo giới hạn tự nêu hoặc tiền lãi của một kỳ theo số ngày (ý định `limit`), `ai_service` gọi `POST /api/limit` (mục 3.7) hoặc `POST /api/interest` (mục 3.8) rồi dựng câu trả lời bằng mã, không qua mô hình ngôn ngữ. Event `done` của lượt này có `estimate` và `advice` bằng `null`.
+
+Khi mô hình ngôn ngữ lỗi hoặc hết giờ ở luồng tư vấn và so sánh ngân hàng, số liệu đã có từ backend nên `ai_service` vẫn trả event `done` với bản trả lời do mã dựng, không trả `error`.
 
 Khi khách xin tư vấn (luồng ADVICE, #111, #112), `ai_service` gọi `POST {LOAN_BACKEND_BASE_URL}/api/advise` (mục 3.6) và `/api/banks/rank` (mục 3.5), rồi đưa kết quả vào trường `advice` của event `done` theo mục 3.2. Mọi số trong `reply` phải có trong kết quả này (lớp kiểm tra số, #113).
 
@@ -490,14 +557,14 @@ Event SSE `done` chứa `estimate` có cấu trúc khi lượt chat hoàn tất 
 Mục tiêu: frontend **không đổi** gì, vẫn gọi `POST /api/chat`. Code nằm trong `backend/app/main.py` (phần "Nối /api/chat với ai_service").
 
 1. Backend nhận `{ message, session_id }`.
-2. Backend gọi `POST {AI_SERVICE_URL}/api/v1/conversations/{conversation_id}/messages` với `{ "client_request_id": <uuid v4 mới>, "text": message }`.
+2. Backend gọi `POST {AI_SERVICE_URL}/api/v1/conversations/{conversation_id}/messages` với `{ "client_request_id": <mã frontend gửi, không có thì tạo uuid v4 mới>, "text": message }`.
    - `conversation_id` = `session_id` nếu đó là UUID (frontend dùng `crypto.randomUUID()`). Nếu `session_id` là chuỗi khác thì backend đổi thành một UUID cố định theo chuỗi đó (uuid5), nên cùng `session_id` vẫn cùng cuộc trò chuyện. Không gửi `session_id` thì mỗi tin nhắn là một cuộc trò chuyện mới.
 3. Backend đọc SSE đến event `done`, lấy `reply` và `estimate`, rồi trả `{ reply, updated_at, estimate }` cho frontend. Event `delta` bị bỏ qua.
    - `estimate`: backend kiểm tra các trường đầu vào (`amount`, `years`, `rate`, ...) bằng cùng quy tắc của `/api/estimate`. `monthly_payment`, `total_interest` phải là số nguyên ≥ 0; thiếu hoặc sai (số âm, số lẻ, chuỗi) thì backend tự tính lại bằng `calculator.py`. Đầu vào sai thì trả `estimate: null` nhưng vẫn trả `reply`. Trường lạ không có trong hợp đồng bị bỏ.
    - `grace_period_months` (không bắt buộc): lớn hơn 0 thì backend kiểm tra như `/api/estimate` (nhỏ hơn `years * 12`) và tự tính `grace_monthly_payment`, `after_grace_monthly_payment` bằng `calculator.py`. Ân hạn sai thì trả `estimate: null`, vẫn trả `reply`.
    - `advice` (không bắt buộc): kiểm tra theo mục 3.2 rồi chuyển tiếp nguyên vẹn; sai thì trả `advice: null`, vẫn trả `reply` (#107).
    - `updated_at` của response lấy theo `estimate.updated_at` nếu có; không có estimate mà có `advice` thì lấy `advice.updated_at`; không thì là ngày dữ liệu của backend.
-4. Thử lại tối đa **3 lần** (tính cả lần đầu) với **cùng** `client_request_id` khi: event `error` có `retryable: true` (chờ `retry_after` giây nếu có), lỗi mạng, hết giờ, HTTP 5xx, hoặc luồng kết thúc mà không có `done`. Lỗi `retryable: false` hoặc HTTP 4xx thì dừng ngay. Hết số lần thì backend trả `502`.
+4. Thử lại tối đa **3 lần** (tính cả lần đầu) với **cùng** `client_request_id` khi: event `error` có `retryable: true` (chờ `retry_after` giây nếu có), lỗi mạng, hết giờ, HTTP 5xx, hoặc luồng kết thúc mà không có `done`. Lỗi `retryable: false` hoặc HTTP 4xx thì dừng ngay. Hết số lần thì backend trả `502`. Tổng thời gian của mọi lần thử tối đa **110 giây**, ngắn hơn 120 giây chờ của giao diện; phần còn lại dưới 5 giây thì không thử lại nữa. Mã `MESSAGE_PROCESSING`, `CONVERSATION_BUSY` nghĩa là lượt trước còn chạy: backend chờ `retry_after` rồi hỏi lại cùng mã, không tính vào 3 lần thử. Phía `ai_service` giữ tổng thời gian một lượt dưới 55 giây (bước hiểu câu hỏi chậm thì bước viết bị rút ngắn), để backend không ngắt kết nối khi câu trả lời sắp xong.
 5. Chưa đặt `AI_SERVICE_URL` thì backend giữ câu trả lời mẫu.
 
 Biến môi trường của backend:

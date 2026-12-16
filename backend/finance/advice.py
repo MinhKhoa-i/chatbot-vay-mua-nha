@@ -10,6 +10,7 @@ from .calculator import ANNUITY, REDUCING_BALANCE, dti, ltv, max_loan, schedule
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 MAX_YEARS = 35
+ROUND_LOAN_TO = 1_000_000
 PROFILE_FIELDS = ("monthly_income", "monthly_expenses", "dependents", "property_value",
                   "own_capital", "age", "income_type")
 
@@ -125,13 +126,14 @@ def _alternatives(p, safe, max_ltv, required_income, age_limit):
     options = []
 
     def add(code, principal, term, repayment):
-        peak = 0
+        peak = interest = 0
         if principal:
             rows = schedule(principal, term * 12, p["rate"], repayment,
                             p["promo_rate"], p["promo_duration_months"])
             peak = max(row["payment"] for row in rows)
+            interest = sum(row["interest"] for row in rows)
         options.append({"code": code, "amount": principal, "years": term,
-                        "method": repayment, "monthly_payment": peak,
+                        "method": repayment, "monthly_payment": peak, "total_interest": interest,
                         "dti_percent": _dti_percent(peak + debt, income)})
 
     longer = min(years + 5, MAX_YEARS)
@@ -146,8 +148,11 @@ def _alternatives(p, safe, max_ltv, required_income, age_limit):
         limit = max_loan(p["property_value"] or 10**18, income, years * 12, p["rate"],
                          method, p["promo_rate"], p["promo_duration_months"],
                          existing_monthly_debt=debt, max_ltv=max_ltv, max_dti=safe / 100)
-        if limit["by_dti"] < amount:
-            add("giam_khoan_vay", limit["by_dti"], years, method)
+        # Làm tròn xuống triệu đồng: dễ dùng, và phần làm tròn dồn vào tháng cuối của lịch trả nợ
+        # không đẩy khoản trả cao nhất vượt mốc an toàn vài đồng.
+        smaller = limit["by_dti"] // ROUND_LOAN_TO * ROUND_LOAN_TO
+        if smaller < amount:
+            add("giam_khoan_vay", smaller, years, method)
         options.append({"code": "them_nguoi_cung_tra",
                         "extra_monthly_income": required_income - income})
     return options
@@ -270,8 +275,11 @@ def assess(*, amount: int, years: int, method: str = "annuity", rate: float | No
 
     minimum = None
     floor = thresholds.get("min_residual_income") or {}
-    if dependents is not None and None not in (floor.get("first_person"), floor.get("each_additional_person")):
-        minimum = floor["first_person"] + dependents * floor["each_additional_person"]
+    if ((dependents is not None or residual is not None)
+            and None not in (floor.get("first_person"), floor.get("each_additional_person"))):
+        # Chưa biết số người phụ thuộc thì dùng mức cho một người: mức thấp nhất có thể, nên tiền còn lại
+        # dưới mức này là thiếu với mọi hộ.
+        minimum = floor["first_person"] + (dependents or 0) * floor["each_additional_person"]
         record("tien_con_lai_toi_thieu", minimum, "min_residual_income")
     maturity = None if age is None else age + years
     exceeded = []

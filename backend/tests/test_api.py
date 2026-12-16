@@ -772,3 +772,127 @@ def test_chat_chi_co_advice_thi_updated_at_lay_theo_advice(ai):
 def test_chat_co_ca_estimate_va_advice_thi_updated_at_lay_theo_estimate(ai):
     ai.responses = [sse(done("...", ESTIMATE, advice={**ADVICE, "updated_at": "2026-12-01"}))]
     assert ask_chat().json()["updated_at"] == ESTIMATE["updated_at"]
+
+
+# ---------------------------------------------------------------------------
+# Giới hạn thời gian, mã yêu cầu gửi lại và che số căn cước (docs/api.md mục 3.2, 5)
+# ---------------------------------------------------------------------------
+def test_tong_thoi_gian_thu_lai_nho_hon_gioi_han_cua_giao_dien(ai, monkeypatch):
+    """Lần thử đầu đã tốn gần hết ngân sách thì báo 502 ngay, không thử tiếp."""
+    clock = iter([0.0, 0.0, 108.0, 108.0, 108.0])
+    monkeypatch.setattr(main_module, "_now", lambda: next(clock))
+    ai.responses = [503, sse(done("Không tới lượt"))]
+    assert ask_chat().status_code == 502
+    assert len(ai.requests) == 1 and ai.sleeps == []
+    assert main_module.AI_TOTAL_BUDGET < 120  # CHAT_TIMEOUT_MS trong frontend/src/config.js
+
+
+def test_luong_sse_qua_lau_thi_coi_la_het_gio(ai, monkeypatch):
+    clock = iter([0.0, 0.0, 111.0, 111.0, 111.0])
+    monkeypatch.setattr(main_module, "_now", lambda: next(clock))
+    ai.responses = [sse(("delta", {"text": "Xin"}), done("Quá muộn"))]
+    assert ask_chat().status_code == 502
+
+
+def test_gui_lai_cung_client_request_id_cua_giao_dien(ai):
+    key = "1b4e28ba-2fa1-4d2b-883f-0016d3cca427"
+    ai.responses = [sse(done("Đã trả lời"))]
+    res = client.post("/api/chat", json={"message": "Xin chào", "session_id": SESSION, "client_request_id": key})
+    assert res.status_code == 200
+    assert json.loads(ai.requests[0].content)["client_request_id"] == key
+    assert client.post("/api/chat", json={"message": "x", "client_request_id": "abc"}).status_code == 422
+
+
+@pytest.mark.parametrize("text,sent", [
+    ("CCCD của tôi là 079201001234 nhé", "CCCD của tôi là [đã ẩn số căn cước] nhé"),
+    ("số 079 201 001 234, vay 1.500.000.000 đồng", "số [đã ẩn số căn cước], vay 1.500.000.000 đồng"),
+    ("gọi tôi 0901234567", "gọi tôi 0901234567"),
+    ("vay 120000000000 đồng trong 20 năm", "vay 120000000000 đồng trong 20 năm"),
+])
+def test_che_so_can_cuoc_truoc_khi_gui_ai_service(ai, text, sent):
+    ai.responses = [sse(done("ok"))]
+    assert ask_chat(text).status_code == 200
+    assert json.loads(ai.requests[0].content)["text"] == sent
+
+
+# ---------------------------------------------------------------------------
+# /api/limit và /api/interest (docs/api.md mục 3.7, 3.8)
+# ---------------------------------------------------------------------------
+def cap(value, percent, basis="appraised_value"):
+    return {"basis": basis, "value": value, "percent": percent}
+
+
+def test_han_muc_theo_tai_san_va_phan_vuot():
+    """EVAL-43, EVAL-60: định giá 2,5 tỷ × 80% = 2 tỷ; muốn vay 2,2 tỷ, giá mua 3 tỷ, có 800 triệu."""
+    body = client.post("/api/limit", json={
+        "offers": [{"caps": [cap(2_500_000_000, 80)]}], "desired_amount": 2_200_000_000,
+        "purchase_price": 3_000_000_000, "own_capital": 800_000_000}).json()
+    offer = body["offers"][0]
+    assert offer["by_asset"] == offer["max_loan"] == 2_000_000_000
+    assert offer["over_desired"] == 200_000_000
+    assert (offer["cash_needed"], offer["cash_shortfall"]) == (1_000_000_000, 200_000_000)
+    assert body["desired_ltv_percent"] == 73.33 and body["best"] is None
+
+
+def test_so_sanh_hai_de_nghi_lay_gioi_han_nho_nhat():
+    """EVAL-45: A = min(2 tỷ, 2,4 tỷ × 70%) = 1,68 tỷ; B = 2,4 tỷ × 80% = 1,92 tỷ."""
+    body = client.post("/api/limit", json={"offers": [
+        {"name": "A", "caps": [cap(2_000_000_000, 100, "purchase_price"), cap(2_400_000_000, 70)]},
+        {"name": "B", "caps": [cap(2_400_000_000, 80)]}]}).json()
+    assert [o["max_loan"] for o in body["offers"]] == [1_680_000_000, 1_920_000_000]
+    assert body["best"] == {"name": "B", "difference": 240_000_000}
+
+
+def test_han_muc_theo_thu_nhap_o_nhieu_muc_lai():
+    """EVAL-55: thu nhập 40 triệu, nợ 5 triệu, trả nợ tối đa 50%, tài sản 3 tỷ × 80%, 20 năm."""
+    body = client.post("/api/limit", json={
+        "offers": [{"caps": [cap(3_000_000_000, 80)]}], "monthly_income": 40_000_000,
+        "existing_monthly_debt": 5_000_000, "max_dti_percent": 50, "years": 20, "rates": [10, 12]}).json()
+    assert body["payment_capacity"] == 15_000_000
+    rows = body["offers"][0]["by_rate"]
+    assert [(r["rate"], r["max_loan"], r["limited_by"]) for r in rows] == [
+        (10, 1_554_369_280, "income"), (12, 1_362_291_245, "income")]
+    assert body["offers"][0]["max_loan"] == 1_362_291_245
+
+
+def test_chi_co_thu_nhap_van_tinh_duoc_han_muc():
+    body = client.post("/api/limit", json={"monthly_income": 35_000_000, "existing_monthly_debt": 4_000_000,
+                                           "max_dti_percent": 40, "years": 20, "rates": [9.5]}).json()
+    assert body["offers"][0]["max_loan"] == 1_072_810_365 and body["offers"][0]["by_asset"] is None
+
+
+def test_han_muc_chi_tinh_ltv():
+    body = client.post("/api/limit", json={"desired_amount": 1_500_000_000, "purchase_price": 2_500_000_000}).json()
+    assert body["desired_ltv_percent"] == 60 and body["offers"] == []
+
+
+@pytest.mark.parametrize("payload", [
+    {}, {"monthly_income": 25_000_000}, {"offers": [{"caps": []}]},
+    {"offers": [{"caps": [cap(1_000_000_000, 120)]}]}, {"offers": [{"caps": [cap(True, 80)]}]},
+    {"monthly_income": 1, "max_dti_percent": 50, "years": 36, "rates": [10]},
+])
+def test_han_muc_thieu_hoac_sai_thi_422(payload):
+    assert client.post("/api/limit", json=payload).status_code == 422
+
+
+def test_lai_mot_ky_theo_so_ngay():
+    """EVAL-16: 1,2 tỷ × 9% × 30 / 365 = 8.876.712 đồng."""
+    body = client.post("/api/interest", json={"balance": 1_200_000_000, "rate": 9, "days": 30}).json()
+    assert body["interest"] == 8_876_712 and body["day_basis"] == 365
+    other = client.post("/api/interest", json={"balance": 1_200_000_000, "rate": 9, "days": 30, "day_basis": 360})
+    assert other.json()["interest"] == 9_000_000
+
+
+@pytest.mark.parametrize("change", [{"balance": 0}, {"rate": -1}, {"days": 0}, {"days": 400}, {"day_basis": 366}])
+def test_lai_mot_ky_sai_dau_vao_thi_422(change):
+    assert client.post("/api/interest", json={"balance": 1, "rate": 9, "days": 30, **change}).status_code == 422
+
+
+def test_chat_cho_luot_dang_xu_ly_khong_tinh_la_lan_thu(ai):
+    """Lượt trước còn chạy ở ai_service: chờ rồi hỏi lại bằng cùng mã, quá 3 lần vẫn không báo lỗi."""
+    busy = sse(("error", {"code": "MESSAGE_PROCESSING", "retryable": True, "retry_after": 1}))
+    ai.responses = [busy] * 5 + [sse(done("Xong rồi"))]
+
+    assert ask_chat().json()["reply"] == "Xong rồi"
+    assert len(ai.requests) == 6
+    assert ai.sleeps == [1.0] * 5

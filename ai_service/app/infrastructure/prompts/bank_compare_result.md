@@ -3,4 +3,4 @@ So sánh tham khảo cho khoản vay {amount} VND trong {years} năm, theo hình
 {excluded_text}
 {assumptions_text}
 Dữ liệu cập nhật ngày {updated_at}.{sample_note}
-Tổng chi phí = tiền lãi + phí trả trước. Nếu phí trả trước chưa rõ, tổng chi phí cũng chưa xác định; mức phí trần được ghi rõ là mức tối đa. Kết quả chỉ để tham khảo, không phải khuyến nghị vay.
+{cost_note} Kết quả chỉ để tham khảo, không phải khuyến nghị vay.

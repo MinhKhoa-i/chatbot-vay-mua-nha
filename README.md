@@ -57,6 +57,7 @@ Demo đang chạy thì **không chạy script lần hai**: script thấy cổng 
 | Script báo cổng 8001, 8000 hoặc 5173 đang bận | Còn demo cũ hoặc chương trình khác đang chạy; tắt nó rồi chạy lại |
 | Bot trả "Mình chưa có câu trả lời mẫu cho câu hỏi này..." | Giao diện đang chạy chế độ mock (`npm run dev`), không gọi backend. Dùng script này hoặc `npm run dev:backend` |
 | Câu trả lời có chữ "(dữ liệu mẫu)" | Backend chạy thiếu `AI_SERVICE_URL` (script đã đặt sẵn) |
+| Bản tư vấn ngắn, chỉ có số và gạch đầu dòng | Mô hình lỗi, quá giờ hoặc viết số lạ, hệ thống dùng bản dựng sẵn từ kết quả backend; tìm `MODEL_FAILED_USING_CODE_ANSWER` hoặc `ADVICE_NUMBER_MISMATCH` trong `.demo-logs/ai_service.log` |
 | Thẻ lỗi "Máy chủ chưa trả lời được" (502) | Dịch vụ AI lỗi hoặc máy mất mạng; xem `.demo-logs/ai_service.log` |
 | Bot trả "chưa có thông tin" cho mọi câu hỏi | Kho tri thức chưa được nạp FAQ (bước 2 ở trên) |
 | Sửa `data/banks_sample.json` mà giao diện vẫn hiện số cũ | Backend giữ dữ liệu trong bộ nhớ; tắt và chạy lại script |
@@ -65,5 +66,13 @@ Demo đang chạy thì **không chạy script lần hai**: script thấy cổng 
 - Backend: `cd backend && pip install -r requirements.txt && AI_SERVICE_URL=http://127.0.0.1:8001 uvicorn app.main:app --reload --port 8000` (không đặt `AI_SERVICE_URL` thì `/api/chat` trả câu mẫu); test: `pip install -r requirements-dev.txt && python -m pytest`
 - Dịch vụ AI: `ai_service/README.md`
 - Giao diện: `cd frontend && npm run dev` (mock, không cần backend) hoặc `npm run dev:backend`
+- Cài backend đúng phiên bản đã kiểm thử: `pip install -r backend/requirements.lock` (có cả pytest). Đổi `requirements.txt` thì tạo lại tệp khóa theo lệnh ghi ở đầu tệp.
+
+### Kiểm tra tự động (CI)
+`.github/workflows/ci.yml` chạy khi mở PR vào `dev`, `main` hoặc push lên hai nhánh này: kiểm tra dữ liệu và test backend, test dịch vụ AI (có PostgreSQL pgvector), build giao diện.
+
+### Đánh giá câu trả lời
+- `python scripts/run_eval.py`: chạy bộ câu hỏi trong `docs/eval-questions.md` qua `/api/chat`, chấm tay sau đó.
+- `scripts/eval_retrieval.py`: đo Recall@k của bước tìm tài liệu với nhãn trong `docs/retrieval-gold.json`; kết quả ở `docs/eval-retrieval.md`.
 
 Thông tin trong chatbot chỉ mang tính tham khảo, vui lòng xác nhận trực tiếp với ngân hàng.

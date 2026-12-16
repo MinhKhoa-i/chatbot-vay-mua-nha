@@ -141,6 +141,72 @@ def test_every_number_in_fallback_passes_the_guard():
     assert advice_numbers_match(text, FACTS) is True
 
 
+def test_fallback_answers_requested_scenarios_and_compares_methods():
+    """Mô hình hết giờ thì bản dự phòng vẫn phải có kịch bản khách nhờ tính (EVAL-54, 56, 68, 70)."""
+    facts = {**FACTS, "kich_ban_khach_hoi": [{
+        "thay_doi": {"amount": 1200000000},
+        "input": {"amount": 1200000000, "years": 20, "method": "annuity", "rate": 10.0},
+        "rating": "an_toan", "first_payment": 11580260, "max_payment": 11580260, "max_payment_month": 1,
+        "total_interest": 1579262333, "dti_percent": 28.95, "residual_monthly": 16419740,
+        "phuong_an_thay_the": [
+            {"code": "tra_goc_deu", "amount": 1200000000, "years": 20, "method": "reducing_balance",
+             "monthly_payment": 15000000, "total_interest": 1205000000, "dti_percent": 37.5},
+        ],
+    }]}
+    text = render_advice_fallback(facts, MarkdownPromptCatalog())
+
+    assert ("- Vay 1.200.000.000 đ, 20 năm, lãi 10%/năm, trả đều gốc và lãi: trả 11.580.260 đ/tháng, "
+            "chiếm 28,95% thu nhập, tổng lãi 1.579.262.333 đ, mỗi tháng còn lại 16.419.740 đ") in text
+    assert ("- Vay 1.200.000.000 đ, 20 năm, lãi 10%/năm, gốc trả đều, lãi giảm dần: trả cao nhất 15.000.000 đ/tháng, "
+            "chiếm 37,5% thu nhập, tổng lãi 1.205.000.000 đ") in text
+    assert "- Vay 3.000.000.000 đ, 25 năm, trả đều gốc và lãi: trả cao nhất 27.261.130 đ/tháng" in text
+    assert "cần thêm khoảng 32.376.823 đ thu nhập mỗi tháng" in text
+    assert "Nếu thu nhập chỉ còn 32.000.000 đ/tháng" in text and "còn thiếu 8.950.729 đ" in text
+    assert "Hồ sơ thường gồm" in text
+    assert advice_numbers_match(text, facts) is True
+
+
+def test_fallback_names_changed_income_in_requested_scenario():
+    """Kịch bản tháng thu nhập thấp nhất (HS-04) phải nói rõ đang tính theo thu nhập nào."""
+    facts = {**FACTS, "kich_ban_khach_hoi": [{
+        "thay_doi": {"monthly_income": 20000000},
+        "input": {"amount": 2000000000, "years": 25, "method": "annuity", "rate": 10.0, "monthly_income": 20000000},
+        "first_payment": 18174015, "max_payment": 18174015, "total_interest": 3452204472,
+        "dti_percent": 90.87, "residual_monthly": -13174015,
+    }]}
+    text = render_advice_fallback(facts, MarkdownPromptCatalog())
+
+    assert "trả đều gốc và lãi (khi thu nhập 20.000.000 đ/tháng): trả 18.174.015 đ/tháng, chiếm 90,87% thu nhập" in text
+    assert "mỗi tháng còn thiếu 13.174.015 đ" in text
+    assert advice_numbers_match(text, facts) is True
+
+
+def test_fallback_keeps_expert_advice():
+    """Góp ý chuyên môn (#143) vẫn có khi mô hình hết giờ: HS-02, HS-05, HS-07, HS-08."""
+    facts = {**FACTS, "age_at_maturity": 75, "missing_fields": ["property_value"],
+             "input": {**FACTS["input"], "age": 50, "promo_duration_months": 24,
+                       "existing_monthly_debt": 8000000, "existing_debt_months": None}}
+    text = render_advice_fallback(facts, MarkdownPromptCatalog())
+
+    assert "chưa nên chốt mua" in text and "chọn căn nhà giá thấp hơn" in text and "tích lũy thêm vốn" in text
+    assert "bạn 75 tuổi" in text and "nghỉ hưu" in text
+    assert "để riêng phần chênh lệch" in text
+    assert "bạn cho mình biết thêm: khoản nợ đang trả còn bao nhiêu tháng nữa" in text
+    assert "khoản nợ đang trả" not in render_advice_fallback({**facts, "missing_fields": []}, MarkdownPromptCatalog())
+    assert advice_numbers_match(text, facts) is True
+
+
+def test_fallback_for_safe_profile_has_no_guidance():
+    facts = {**FACTS, "rating": "an_toan", "alternatives": []}
+    assert "Gợi ý cho bạn" not in render_advice_fallback(facts, MarkdownPromptCatalog())
+
+
+def test_fallback_without_requested_scenarios_has_no_empty_heading():
+    text = render_advice_fallback({**FACTS, "alternatives": []}, MarkdownPromptCatalog())
+    assert "nhờ tính thêm" not in text and "Phương án để so sánh" not in text
+    assert "\n\n\n" not in text
+
+
 def test_fallback_without_income_lists_missing_fields_and_still_passes_guard():
     facts = copy.deepcopy(FACTS)
     facts["rating"] = "chua_du_thong_tin"
@@ -148,6 +214,11 @@ def test_fallback_without_income_lists_missing_fields_and_still_passes_guard():
     facts["missing_fields"] = ["monthly_income", "monthly_expenses"]
     for scenario in facts["rate_scenarios"]:
         scenario["dti_percent"] = None
+    # Chưa có thu nhập thì backend không trả DTI của phương án và không có kịch bản giảm thu nhập.
+    facts["income_scenarios"] = []
+    facts["alternatives"] = [
+        {**item, "dti_percent": None} for item in facts["alternatives"] if item["code"] in ("keo_dai_thoi_han", "tra_goc_deu")
+    ]
 
     text = render_advice_fallback(facts, MarkdownPromptCatalog())
 

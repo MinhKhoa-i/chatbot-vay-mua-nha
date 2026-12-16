@@ -228,13 +228,14 @@ export default function Messages({ messages, loading, onRate, onRegenerate, onAs
             <div key={m.id} className="flex gap-3.5">
               <div className="mt-0.5"><Orb size={28} /></div>
               <div className="flex min-w-0 flex-1 flex-col gap-5">
+                {/* Thẻ tư vấn đứng trước: lời giải thích dài, khách cần thấy mức đánh giá và số chính trước */}
+                {m.advice && <AdviceCard advice={m.advice} onFill={onFill} />}
                 {m.error
                   ? <ErrorCard m={m} canRetry={i === last && !loading} onRetry={onRegenerate} />
                   : <BotText text={m.text} />}
                 {m.estimate && (
                   <EstimateCard estimate={m.estimate} onCompare={() => onAsk("So sánh lãi suất ngân hàng")} onAdjust={() => onAdjust(m.estimate)} />
                 )}
-                {m.advice && <AdviceCard advice={m.advice} onFill={onFill} />}
                 {i === last && !loading && !m.error && (
                   <Tools text={m.text} rating={m.rating} onRate={(v) => onRate(m.id, v)} onRegenerate={onRegenerate} />
                 )}

@@ -1,7 +1,8 @@
 import asyncio
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 from app.domain.entities.bank_compare_session import BankCompareSession
 from app.domain.entities.bank_rank import BankRankRequest, BankRankResult, RankedBank
@@ -16,6 +17,24 @@ METHOD_TEXT = {
 ASSUMPTION_LABELS = {
     "floating_rate": "lãi sau ưu đãi giả định",
 }
+
+
+PREPAY_FIELDS = ("prepay_fee", "prepay_fee_known", "prepay_fee_is_upper_bound")
+
+
+def comparison_facts(session: BankCompareSession, result: BankRankResult) -> dict[str, Any]:
+    """Dữ liệu đưa cho mô hình diễn giải.
+
+    Khách chưa nói sẽ trả trước thì backend trả phí 0; bỏ các trường này để mô hình không viết
+    "phí trả trước 0 đồng", câu dễ bị hiểu là ngân hàng miễn phí trả trước.
+    """
+    facts = {"scenario": asdict(session), "result": asdict(result)}
+    if session.prepay_month is None:
+        del facts["scenario"]["prepay_month"]
+        for bank in facts["result"]["ranked"]:
+            for name in PREPAY_FIELDS:
+                del bank[name]
+    return facts
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +118,7 @@ class CompareBanksUseCase:
     def _render_result(self, session: BankCompareSession, result: BankRankResult) -> str:
         assert session.amount is not None
         ranked_text = "\n".join(
-            self._ranked_line(index, bank)
+            self._ranked_line(index, bank, with_fee=session.prepay_month is not None)
             for index, bank in enumerate(result.ranked, start=1)
         ) or "Không có gói vay nào phù hợp với các điều kiện đầu vào."
         excluded_text = "\n".join(
@@ -119,6 +138,13 @@ class CompareBanksUseCase:
             assumptions_text=self._assumptions_text(result),
             updated_at=format_date(result.updated_at),
             sample_note=(" Dữ liệu hiện là dữ liệu mẫu." if result.is_sample else ""),
+            cost_note=(
+                "Tổng chi phí = tiền lãi + phí trả trước. Nếu phí trả trước chưa rõ, tổng chi phí cũng chưa "
+                "xác định; mức phí trần được ghi rõ là mức tối đa."
+                if session.prepay_month is not None else
+                "Tổng chi phí ở đây là tiền lãi nếu bạn trả đúng lịch đến hết kỳ hạn. Nếu định trả trước, bạn cho "
+                "mình biết trả sau bao nhiêu tháng để tính thêm phí trả trước của từng ngân hàng."
+            ),
         )
 
     @staticmethod
@@ -131,20 +157,22 @@ class CompareBanksUseCase:
         ) + ". "
 
     @staticmethod
-    def _ranked_line(index: int, bank: RankedBank) -> str:
+    def _ranked_line(index: int, bank: RankedBank, *, with_fee: bool = True) -> str:
         total_cost = "chưa xác định do chưa rõ phí trả trước" if bank.total_cost is None \
             else f"{format_vnd(bank.total_cost)} VND"
-        if bank.prepay_fee is None:
-            fee = "phí trả trước chưa rõ"
+        if not with_fee:
+            fee = ""
+        elif bank.prepay_fee is None:
+            fee = "phí trả trước chưa rõ; "
         elif bank.prepay_fee_is_upper_bound:
-            fee = f"phí trả trước tối đa {format_vnd(bank.prepay_fee)} VND"
+            fee = f"phí trả trước tối đa {format_vnd(bank.prepay_fee)} VND; "
         else:
-            fee = f"phí trả trước {format_vnd(bank.prepay_fee)} VND"
+            fee = f"phí trả trước {format_vnd(bank.prepay_fee)} VND; "
         assumed = f"; ngân hàng này giả định sử dụng lãi thả nổi {format_rate(bank.floating_rate)}%/năm" \
             if bank.floating_rate_assumed and bank.floating_rate is not None else ""
         return (
             f"{index}. {bank.short_name} — {bank.package_name}: tổng chi phí {total_cost}; "
-            f"tiền lãi {format_vnd(bank.total_interest)} VND; {fee}; "
+            f"tiền lãi {format_vnd(bank.total_interest)} VND; {fee}"
             f"khoản trả tháng đầu {format_vnd(bank.first_payment)} VND{assumed}"
         )
 

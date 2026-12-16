@@ -67,6 +67,8 @@ async def test_asks_for_assumed_rate_before_ranking():
 
     assert "thời hạn vay" in first.answer
     assert "Các ngân hàng chưa công bố lãi sau ưu đãi. Bạn muốn giả định lãi sau ưu đãi bao nhiêu %/năm để so sánh (ví dụ 10)?" in second.answer
+    # EVAL-57: chưa có báo giá thì nói rõ cần xin báo giá tương đương.
+    assert "cùng số tiền, cùng thời hạn và cùng cách trả nợ" in second.answer
     assert second.answer.count("lãi sau ưu đãi") == 2
     assert "mình cần bổ sung một số thông tin sau" not in second.answer
     assert "lãi sau ưu đãi giả định (%/năm)" not in second.answer
@@ -104,7 +106,7 @@ async def test_base_rate_does_not_require_assumed_floating_rate():
 @pytest.mark.asyncio
 async def test_complete_single_message_ranks_immediately_and_renders_backend_values():
     extractor = Extractor(BankCompareExtraction("update", {
-        "amount": 1_500_000_000, "years": 20, "assumed_floating_rate": Decimal("10"),
+        "amount": 1_500_000_000, "years": 20, "assumed_floating_rate": Decimal("10"), "prepay_month": 60,
     }))
     result = BankRankResult(
         (ranked_bank(),), (ExcludedBank("vpbank", "VPBank", "Không đủ thời hạn"),),
@@ -138,7 +140,7 @@ async def test_unknown_total_cost_and_prepayment_fee_stay_unknown_in_answer():
     result = BankRankResult((ranked_bank(total_cost=None, prepay_fee=None),), (), {}, "2026-11-16", False)
     case = CompareBanksUseCase(
         Extractor(BankCompareExtraction("update", {
-            "amount": 1_000_000_000, "years": 15, "assumed_floating_rate": Decimal("9"),
+            "amount": 1_000_000_000, "years": 15, "assumed_floating_rate": Decimal("9"), "prepay_month": 36,
         })),
         Ranker(result), get_prompt_catalog(),
     )
@@ -264,7 +266,7 @@ async def test_result_marks_upper_bound_prepayment_fee_as_maximum():
     result = BankRankResult((bank,), (), {}, "2026-11-16", False)
     case = CompareBanksUseCase(
         Extractor(BankCompareExtraction("update", {
-            "amount": 1_000_000_000, "years": 15, "assumed_floating_rate": Decimal("9"),
+            "amount": 1_000_000_000, "years": 15, "assumed_floating_rate": Decimal("9"), "prepay_month": 36,
         })),
         Ranker(result), get_prompt_catalog(),
     )
@@ -299,7 +301,7 @@ async def test_result_template_renders_all_values():
     rendered = MarkdownPromptCatalog().get(PromptName.BANK_COMPARE_RESULT).format(
         amount="1", years=1, method_text="annuity", prepay_text="", grace_text="",
         property_text="", ranked_text="ranked", excluded_text="excluded",
-        assumptions_text="assumptions", updated_at="2026-11-16", sample_note="",
+        assumptions_text="assumptions", updated_at="2026-11-16", sample_note="", cost_note="",
     )
 
     assert "ranked" in rendered and "assumptions" in rendered
@@ -412,3 +414,24 @@ async def test_best_bank_question_without_numbers_starts_bank_compare_collection
     assert "số tiền muốn vay" in turn.answer
     assert "thời hạn vay" in turn.answer
     assert "lãi sau ưu đãi" in turn.answer
+
+
+@pytest.mark.asyncio
+async def test_no_prepayment_question_hides_zero_fee_everywhere():
+    """Không nói sẽ trả trước thì không được viết "phí trả trước 0", dễ bị hiểu là miễn phí."""
+    from app.application.use_cases.bank_compare_numbers import bank_compare_numbers_match
+    from app.application.use_cases.compare_banks import comparison_facts
+
+    result = BankRankResult((ranked_bank(total_cost=438_579_027, prepay_fee=0),), (), {}, "2026-11-16", False)
+    case = CompareBanksUseCase(
+        Extractor(BankCompareExtraction("update", {
+            "amount": 1_000_000_000, "years": 15, "assumed_floating_rate": Decimal("9"),
+        })), Ranker(result), get_prompt_catalog(),
+    )
+    turn = await case.execute("so sánh", BankCompareSession())
+
+    assert "phí trả trước 0" not in turn.answer and "trả sau bao nhiêu tháng" in turn.answer
+    facts = comparison_facts(turn.session, result)
+    assert not any("prepay" in key for bank in facts["result"]["ranked"] for key in bank)
+    assert "prepay_month" not in facts["scenario"]
+    assert bank_compare_numbers_match("Phí trả trước 0 đồng", turn.session, result) is False

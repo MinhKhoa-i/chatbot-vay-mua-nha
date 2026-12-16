@@ -61,7 +61,7 @@ def logical_id(key: str) -> UUID:
 
 def _fmt_vnd(amount: int | float | None) -> str:
     if amount is None:
-        return "Không giới hạn / chưa công bố"
+        return "Chưa công bố"
     return f"{int(amount):,} VND".replace(",", ".")
 
 
@@ -69,6 +69,10 @@ def _fmt_rate(rate: int | float | None) -> str:
     if rate is None:
         return "Chưa công bố"
     return f"{rate}%/năm"
+
+
+def _fmt_unit(value: int | float | None, unit: str) -> str:
+    return "Chưa công bố" if value is None else f"{value}{unit}"
 
 
 def bank_markdown(bank: dict) -> str:
@@ -129,7 +133,7 @@ def bank_markdown(bank: dict) -> str:
         lines.append(f"  - Nguồn tham chiếu: {fref.get('source_url', '')}")
 
     lines.append(f"- Tóm tắt ưu đãi: {promo.get('summary', '')}")
-    lines.append(f"- Thời gian ân hạn nợ gốc tối đa: {promo.get('grace_period_months', 0)} tháng")
+    lines.append(f"- Thời gian ân hạn nợ gốc tối đa: {_fmt_unit(promo.get('grace_period_months', 0), ' tháng')}")
     special_offers = promo.get("special_offers") or []
     if special_offers:
         lines.append("- Ưu đãi kèm theo:")
@@ -151,14 +155,14 @@ def bank_markdown(bank: dict) -> str:
     lines.extend([
         "",
         "## 3. Hạn mức và thời hạn",
-        f"- Tỷ lệ cho vay tối đa (LTV): {limit.get('max_ltv_percent')}%",
+        f"- Tỷ lệ cho vay tối đa (LTV): {_fmt_unit(limit.get('max_ltv_percent'), '%')}",
     ])
     if limit.get("max_ltv_note"):
         lines.append(f"- Ghi chú LTV: {limit['max_ltv_note']}")
     min_term = limit.get("min_loan_term_years")
     lines.append(
-        f"- Thời hạn vay: tối đa {limit.get('max_loan_term_years')} năm"
-        + (f", tối thiểu {min_term} năm" if min_term is not None else ", không quy định tối thiểu")
+        f"- Thời hạn vay tối đa: {_fmt_unit(limit.get('max_loan_term_years'), ' năm')}"
+        + f"; tối thiểu: {_fmt_unit(min_term, ' năm')}"
     )
     lines.append(f"- Số tiền vay tối thiểu: {_fmt_vnd(limit.get('min_loan_amount'))}")
     lines.append(f"- Số tiền vay tối đa: {_fmt_vnd(limit.get('max_loan_amount'))}")
@@ -200,7 +204,8 @@ def bank_markdown(bank: dict) -> str:
     lines.extend([
         "",
         "## 5. Điều kiện vay",
-        f"- Độ tuổi: từ {elig.get('min_age')} tuổi đến tối đa {elig.get('max_age_at_loan_end')} tuổi khi kết thúc khoản vay",
+        f"- Tuổi tối thiểu: {_fmt_unit(elig.get('min_age'), ' tuổi')}",
+        f"- Tuổi tối đa khi kết thúc khoản vay: {_fmt_unit(elig.get('max_age_at_loan_end'), ' tuổi')}",
         f"- Đối tượng vay: {elig.get('borrower_scope', '')}",
         f"- Thu nhập tối thiểu hàng tháng: {_fmt_vnd(elig.get('min_monthly_income'))}",
     ])

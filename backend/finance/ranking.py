@@ -52,7 +52,10 @@ def _exclusion_reason(bank, principal, months, method, grace_period_months, prop
         return "Số tiền vay vượt hạn mức tối đa của ngân hàng"
     if property_value and max_ltv is not None and principal / property_value * 100 > max_ltv:
         return "Số tiền vay vượt LTV tối đa của ngân hàng"
-    if grace_period_months > bank.get("promotions", {}).get("grace_period_months", 0):
+    max_grace = bank.get("promotions", {}).get("grace_period_months", 0)
+    if grace_period_months and max_grace is None:
+        return "Ngân hàng chưa công bố thời gian ân hạn gốc"
+    if max_grace is not None and grace_period_months > max_grace:
         return "Thời gian ân hạn gốc vượt mức ngân hàng cho phép"
     return None
 
