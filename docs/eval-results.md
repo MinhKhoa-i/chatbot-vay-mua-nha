@@ -1,6 +1,48 @@
 # Kết quả chạy câu hỏi kiểm thử chatbot
 
-File này giữ kết quả các lần chạy `docs/eval-questions.md` qua backend `POST /api/chat`, lần mới nhất ở trên. Chi tiết từng câu (câu trả lời của bot, đáp án chuẩn, lý do chấm): lần 6 `docs/eval-results-lan6.md`, lần 5 `docs/eval-results-lan5.md`, lần 4 `docs/eval-results-lan4.md`, lần 3 `docs/eval-results-lan3.md`.
+File này giữ kết quả các lần chạy `docs/eval-questions.md` qua backend `POST /api/chat`, lần mới nhất ở trên. Chi tiết từng câu (câu trả lời của bot, đáp án chuẩn, lý do chấm): lần 8 `docs/eval-results-lan8.md`, lần 7 `docs/eval-results-lan7.md`, lần 6 `docs/eval-results-lan6.md`, lần 5 `docs/eval-results-lan5.md`, lần 4 `docs/eval-results-lan4.md`, lần 3 `docs/eval-results-lan3.md`.
+
+## Lần 8 (16/12/2026, cả 74 câu, sau đợt sửa lỗi cuối)
+
+**Điểm sơ bộ, chờ trưởng nhóm xác nhận.**
+
+- **Kết quả: Đúng 69, Một phần 5, Sai 0.** Nhóm Tư vấn (51–70): **15/20 (75%), dưới mốc 80%**. Câu gài (31–40): 10/10. So sánh ngân hàng và hạn mức: 6/6 (lần 7: 2/6).
+- **Lên Đúng:** EVAL-16, 43, 44, 45, 55, 60 (hạn mức và lãi theo ngày gọi backend), EVAL-41, 50, 57 (trả lời phần đã đủ dữ kiện trước khi hỏi thêm).
+- **Xuống Một phần:** EVAL-52, 54, 56, 68. EVAL-70 vẫn Một phần. Cả năm câu nhận bản dự phòng: bốn câu do mô hình viết quá 45 giây, EVAL-52 do có số lạ. Trước đây mô hình hết giờ thì backend gọi lại, tốn thêm gần một phút.
+- **Sau lần chạy:** bản dự phòng được bổ sung các trường hợp khách nhờ tính, hai cách trả nợ, rủi ro thu nhập và nhóm hồ sơ. Kiểm tra bằng cách ép mô hình hết giờ trên đúng năm câu này: các số khách hỏi đều có trong câu trả lời. Điểm lần 8 giữ nguyên, không tính theo bản bổ sung.
+
+| Chỉ số | Lần 8 | Lần 7 |
+|---|---|---|
+| Slot-Filling Completion Rate | 86,7% (13/15); không đạt: 55, 57 | 80,0% (12/15) |
+| Calculation Accuracy | 100% con số (355/355): 337 số script tự khớp, 17 số khớp khi gọi lại `/api/advise`, 1 số nằm trong tên bài nguồn; theo ca 76,5% (13/17, tính cả EVAL-55 và 60 có số từ `/api/limit`) | 100% (515/515); theo ca 64,7% |
+| Policy Accuracy | 66,7% (12/18); không đạt: 55, 57, 60, 61, 63, 64 (không ghi ngày; 55 và 60 chỉ dùng số khách nêu) | 80,0% (12/15) |
+
+Thời gian trung bình 16,1 giây mỗi kịch bản; 11 kịch bản tư vấn 55,2 giây, dài nhất 89,7 giây (kịch bản hai lượt).
+
+## 20 câu tư vấn mới (EVAL-75 đến 94, 16/12/2026)
+
+- **Kết quả chính, chạy một lần trước khi đọc lỗi:** Đúng 13, Một phần 4, Sai 3 (65%). Chi tiết: `docs/eval-results-tu-van-moi.md`.
+- **Chạy lại sau khi sửa, chỉ để kiểm tra:** Đúng 18, Một phần 2 (EVAL-90, 94). Chi tiết: `docs/eval-results-tu-van-moi-sau-sua.md`.
+- **Phiếu trống cho người chấm thứ hai:** `docs/phieu-cham-20-cau-tu-van.md` (chưa chấm).
+- Cả hai đều là điểm sơ bộ, chờ xác nhận.
+
+## Lần 7 (16/12/2026, cả 74 câu, dữ liệu ngân hàng 1.6.0)
+
+**Điểm do Minh Khoa chốt ngày 16/12/2026.**
+
+- **Mục đích:** chạy lại sau khi sửa dữ liệu ngân hàng từ 1.5.0 lên 1.6.0 và nạp lại 8 tài liệu ngân hàng vào kho tri thức. Mã nguồn là commit `f1871c2` (đã có #143) cộng thay đổi dữ liệu chưa commit.
+- **Lượt đầu:** 73/74 có câu trả lời. EVAL-56 lỗi 502 vì mô hình quá thời gian chờ. Câu này và 12 câu nhắc BIDV, MB Bank được chạy lại sau khi sửa tiếp dữ liệu hai ngân hàng; cả 12 câu không đổi mức chấm.
+- **Kết quả: Đúng 64, Một phần 9, Sai 1.** Nhóm Tư vấn (51–70): 16/20. Câu gài (31–40): 10/10.
+- **Đổi mức so với lần 6:** EVAL-59, 63 lên Đúng; EVAL-44, 70 xuống Một phần; EVAL-60 xuống Sai. Năm thay đổi này đến từ cách mô hình trả lời hoặc chọn luồng, không câu nào do dữ liệu ngân hàng mới.
+- **Các câu đã cân nhắc khi chốt:** EVAL-43 và EVAL-60 nhận cùng một câu từ chối dựng sẵn nhưng được chấm Một phần và Sai, theo mức đã chấm cho chính câu đó ở lần 4 và lần 5. EVAL-70 trừ điểm vì gọi khoản trả đều là "dư nợ giảm dần". EVAL-44 trừ điểm vì không nói rõ chưa thể xác định chắc chắn hạn mức.
+
+| Chỉ số | Lần 7 | Lần 6 |
+|---|---|---|
+| Slot-Filling Completion Rate | 80,0% (12/15); không đạt: 55, 57, 60 | 80,0% (12/15) |
+| Calculation Accuracy | 100% con số (515/515): 463 số script tự khớp, 51 số kịch bản người vay tự đặt khớp khi gọi lại `/api/advise`, 1 số của lượt trước trong cùng cuộc trò chuyện; theo ca 64,7% (11/17) | 100% (464/464); theo ca 64,7% |
+| Policy Accuracy | 80,0% (12/15); không đạt: 61, 63, 64 (không ghi ngày) | 78,6% (11/14) |
+
+Thời gian trung bình 17,6 giây mỗi kịch bản; 11 kịch bản tư vấn 57,2 giây, dài nhất 111,4 giây.
 
 ## Lần 6 (13/12/2026, cả 74 câu, chốt #118)
 

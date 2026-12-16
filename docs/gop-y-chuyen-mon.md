@@ -77,7 +77,7 @@ Các góp ý dưới đây do người thực hiện cung cấp từ chuyên vi�
 | HS-09 | Theo chị, khách nên tích lũy thêm vốn rồi mới cân nhắc mua nhà. | Như HS-02: nêu rõ hướng hoãn mua để tích lũy thêm vốn và dự phòng. | Đã xử lý (14/12) |
 | HS-10 | Nên cho khách xem lịch trả nợ của cả hai phương thức để dễ lựa chọn | `/api/advise` trả `repayment_schedules`: lịch trả nợ theo năm của cả hai phương thức; bot trình bày khi khách hỏi chọn phương thức. | Đã xử lý (14/12): bảng theo năm có khoản trả, tổng trả, dư nợ của hai phương thức |
 
-**Tổng hợp:** Đã xử lý 10/10 góp ý trong [#143](https://github.com/MinhKhoa-i/chatbot-vay-mua-nha/issues/143). Câu trả lời của bot ở mục dưới vẫn là bản ngày 13/12/2026 mà chuyên viên đã chấm, giữ nguyên để đối chiếu.
+**Tổng hợp:** Đã xử lý 10/10 góp ý trong [#143](https://github.com/MinhKhoa-i/chatbot-vay-mua-nha/issues/143). Câu trả lời của bot ở mục dưới vẫn là bản ngày 13/12/2026 mà chuyên viên đã chấm, giữ nguyên để đối chiếu. Ngày 16/12/2026, nhóm chạy lại 10 hồ sơ trên bản mới và lập phiếu trống để chấm lại: [phieu-cham-lai-10-ho-so.md](phieu-cham-lai-10-ho-so.md); chưa có điểm.
 
 ## 10 hồ sơ và câu trả lời của bot
 
