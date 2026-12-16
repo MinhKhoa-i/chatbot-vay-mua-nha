@@ -26,15 +26,30 @@ Hợp đồng API giữa các phần: `docs/api.md`.
    cp ai_service/.env.example ai_service/.env
    ```
    Điền các giá trị trong `ai_service/.env`: mật khẩu PostgreSQL và `DATABASE_URL`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, `DATA_ENCRYPTION_KEY_BASE64`. Xin trưởng nhóm các giá trị này. **Không commit file `.env`** (repo công khai).
-2. Nạp kho tri thức FAQ (chỉ cần khi database còn trống hoặc khi `data/faq.json` thay đổi). Xem mục "Nạp FAQ" trong `ai_service/README.md`:
+2. Tạo khóa quản trị, dùng khi nạp tài liệu vào kho tri thức, rồi điền vào `ADMIN_API_KEY` trong `ai_service/.env`. Mỗi máy tự tạo một khóa:
    ```bash
-   cd ai_service
-   docker compose up -d db
-   uv run --python 3.12 alembic upgrade head
-   docker compose up -d --build worker
-   uv run --python 3.12 python scripts/ingest_faq.py --reviewed-by "<tên người duyệt>" --wait
-   docker compose stop worker
+   uv run --no-project --python 3.12 python -c "import secrets; print(secrets.token_urlsafe(32))"
    ```
+3. Nạp kho tri thức khi database còn trống. Lúc nạp, dịch vụ AI và đúng một worker phải đang chạy.
+   - Cửa sổ thứ nhất, từ thư mục gốc repo: chạy `bash scripts/chay-demo.sh` và chờ dòng "Demo đã chạy". Script đã lo database, migration và dịch vụ AI.
+   - Cửa sổ thứ hai, cũng từ thư mục gốc repo:
+     ```bash
+     cd ai_service
+     mkdir -p data/snapshots
+     docker compose up -d --build worker
+     uv run --python 3.12 python scripts/ingest_faq.py --reviewed-by "<tên người duyệt>" --wait
+     uv run --python 3.12 python scripts/ingest_banks.py --reviewed-by "<tên người duyệt>" --wait
+     docker compose stop worker
+     ```
+
+   `ingest_faq.py` nạp các câu hỏi trong `data/faq.json`. `ingest_banks.py` nạp 8 ngân hàng, quy trình vay và chi phí mua nhà. Cả hai tự đọc `ADMIN_API_KEY` từ `.env`. Chi tiết: mục 5 trong `ai_service/README.md`.
+
+**Nạp lại khi dữ liệu thay đổi** (kể cả sau khi kéo code mới về): làm lại bước 3, chỉ cần chạy script ứng với tệp đã đổi.
+
+| Tệp thay đổi | Script cần chạy lại |
+|---|---|
+| `data/faq.json` | `ingest_faq.py` |
+| `data/banks_sample.json`, `docs/quy-trinh-vay.md`, `data/chi_phi_mua_nha.json` | `ingest_banks.py` |
 
 ### Chạy (mỗi lần demo)
 Từ thư mục gốc repo:
@@ -59,8 +74,10 @@ Demo đang chạy thì **không chạy script lần hai**: script thấy cổng 
 | Câu trả lời có chữ "(dữ liệu mẫu)" | Backend chạy thiếu `AI_SERVICE_URL` (script đã đặt sẵn) |
 | Bản tư vấn ngắn, chỉ có số và gạch đầu dòng | Mô hình lỗi, quá giờ hoặc viết số lạ, hệ thống dùng bản dựng sẵn từ kết quả backend; tìm `MODEL_FAILED_USING_CODE_ANSWER` hoặc `ADVICE_NUMBER_MISMATCH` trong `.demo-logs/ai_service.log` |
 | Thẻ lỗi "Máy chủ chưa trả lời được" (502) | Dịch vụ AI lỗi hoặc máy mất mạng; xem `.demo-logs/ai_service.log` |
-| Bot trả "chưa có thông tin" cho mọi câu hỏi | Kho tri thức chưa được nạp FAQ (bước 2 ở trên) |
+| Bot trả "chưa có thông tin" cho mọi câu hỏi | Kho tri thức chưa được nạp (bước 3 của "Cài đặt lần đầu") |
 | Sửa `data/banks_sample.json` mà giao diện vẫn hiện số cũ | Backend giữ dữ liệu trong bộ nhớ; tắt và chạy lại script |
+| Câu trả lời trong chat dẫn số ngân hàng cũ | Kho tri thức còn bản cũ; chạy lại `ingest_banks.py` |
+| Script nạp báo "Thiếu ADMIN_API_KEY" | Chưa điền `ADMIN_API_KEY` trong `ai_service/.env` (bước 2 của "Cài đặt lần đầu"), hoặc không chạy từ thư mục `ai_service/` |
 
 ### Chạy riêng từng phần (khi phát triển)
 - Backend: `cd backend && pip install -r requirements.txt && AI_SERVICE_URL=http://127.0.0.1:8001 uvicorn app.main:app --reload --port 8000` (không đặt `AI_SERVICE_URL` thì `/api/chat` trả câu mẫu); test: `pip install -r requirements-dev.txt && python -m pytest`

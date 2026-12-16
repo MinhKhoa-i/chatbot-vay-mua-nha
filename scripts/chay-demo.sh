@@ -165,7 +165,8 @@ cat <<EOF
  Demo đã chạy: $URL
    - Dịch vụ AI : http://127.0.0.1:8001/docs
    - Backend    : http://127.0.0.1:8000/api/health
- Cần Internet (LLM gọi qua mạng), mỗi câu trả lời khoảng 10-15 giây.
+ Cần Internet (LLM gọi qua mạng). Câu tra cứu chờ khoảng 20 giây, câu tư vấn khoảng 40-50 giây.
+ Máy mới hoặc dữ liệu vừa đổi: nạp kho tri thức theo mục 'Cài đặt lần đầu' trong README.md.
  Bấm Ctrl + C để tắt hết.
 ============================================================
 EOF
