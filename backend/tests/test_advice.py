@@ -57,7 +57,7 @@ def test_documented_example():
     assert (longer["code"], longer["years"], longer["monthly_payment"]) == ("keo_dai_thoi_han", 25, 27_261_130)
     assert (reducing["code"], reducing["monthly_payment"]) == ("tra_goc_deu", 37_500_000)
     assert (smaller["code"], smaller["amount"], smaller["monthly_payment"]) == (
-        "giam_khoan_vay", 1_657_993_899, 16_000_002)
+        "giam_khoan_vay", 1_657_000_000, 15_990_409)
     assert joint == dict(code="them_nguoi_cung_tra", extra_monthly_income=32_376_823)
     assert result["assumptions"][0] == dict(code="lai_gia_dinh", value=10,
                                             source="data/nguong_tham_khao.json", as_of="2026-12-08")
@@ -93,10 +93,19 @@ def test_missing_expenses():
     assert all(s["residual"] is None for s in r["income_scenarios"])
 
 
+def _reference_with_age_limit(bank_id, limit):
+    """Dữ liệu thật, đặt lại tuổi tối đa khi đáo hạn của một ngân hàng (None = chưa công bố)."""
+    ref = load_reference(DATA)
+    bank = next(b for b in ref["banks_sample"]["banks"] if b["id"] == bank_id)
+    bank["eligibility"]["max_age_at_loan_end"] = limit
+    return ref
+
+
 @pytest.mark.parametrize("bank,rating", [("agribank", "rui_ro_cao"), (None, "an_toan"),
                                          ("vietcombank", "an_toan")])
 def test_age_at_maturity(bank, rating):
-    r = assess(amount=100_000_000, years=25, age=50, monthly_income=90_000_000, preferred_bank=bank)
+    r = assess(amount=100_000_000, years=25, age=50, monthly_income=90_000_000, preferred_bank=bank,
+               reference=_reference_with_age_limit("agribank", 65))
     assert r["age_at_maturity"] == 75
     assert r["rating"] == rating
     assert ("TUOI_VUOT_KHI_DAO_HAN" in r["reasons"]) == bool(r["banks_age_exceeded"])
@@ -114,10 +123,20 @@ def test_extend_term_stays_within_bank_age_limit(age, years, longer):
     assert found == ([] if longer is None else [longer])
 
 
+def test_bank_without_published_age_limit_is_not_reported_as_exceeded():
+    r = assess(amount=100_000_000, years=25, age=55, monthly_income=90_000_000, preferred_bank="agribank",
+               reference=_reference_with_age_limit("agribank", None))
+    assert r["age_at_maturity"] == 80 and r["banks_age_exceeded"] == []
+    assert "TUOI_VUOT_KHI_DAO_HAN" not in r["reasons"]
+
+
 def test_extend_term_uses_preferred_bank_age_limit():
-    r = assess(amount=2_500_000_000, years=10, age=50, monthly_income=50_000_000, preferred_bank="agribank")
+    ref = _reference_with_age_limit("agribank", 65)
+    r = assess(amount=2_500_000_000, years=10, age=50, monthly_income=50_000_000, preferred_bank="agribank",
+               reference=ref)
     assert [a["years"] for a in r["alternatives"] if a["code"] == "keo_dai_thoi_han"] == [15]
-    r = assess(amount=2_500_000_000, years=15, age=50, monthly_income=50_000_000, preferred_bank="agribank")
+    r = assess(amount=2_500_000_000, years=15, age=50, monthly_income=50_000_000, preferred_bank="agribank",
+               reference=ref)
     assert "keo_dai_thoi_han" not in [a["code"] for a in r["alternatives"]]
 
 
@@ -287,3 +306,21 @@ def test_reference_files_open_only_once(monkeypatch):
         assert opened == ["nguong_tham_khao.json", "chi_phi_mua_nha.json", "banks_sample.json"]
     finally:
         advice._default_reference.cache_clear()
+
+
+def test_phuong_an_thay_the_kem_tong_lai_dung_cach_tra():
+    """Tổng lãi nằm cùng phương án để lời tư vấn không gắn tổng lãi của gốc đều cho trả đều (EVAL-76)."""
+    r = assess(amount=1_500_000_000, years=15, rate=10, monthly_income=35_000_000, monthly_expenses=13_000_000)
+    options = {item["code"]: item for item in r["alternatives"]}
+    assert options["tra_goc_deu"]["total_interest"] == 1_131_250_000
+    assert options["keo_dai_thoi_han"]["total_interest"] > r["rate_scenarios"][0]["total_interest"]
+
+
+def test_tien_con_lai_mong_bi_canh_bao_khi_chua_biet_nguoi_phu_thuoc():
+    """Còn 1,35 triệu mỗi tháng là thiếu với mọi hộ, kể cả khi khách chưa nói số người phụ thuộc (EVAL-83)."""
+    profile = dict(amount=1_000_000_000, years=20, rate=10, monthly_income=30_000_000)
+    thin = assess(**profile, monthly_expenses=19_000_000)
+    assert thin["min_residual"] == 5_310_000
+    assert thin["rating"] == "can_can_nhac" and "TIEN_CON_LAI_DUOI_TOI_THIEU" in thin["reasons"]
+    assert assess(**profile, monthly_expenses=14_000_000)["rating"] == "an_toan"
+    assert assess(**profile)["min_residual"] is None  # chưa biết chi tiêu thì chưa có tiền còn lại để so

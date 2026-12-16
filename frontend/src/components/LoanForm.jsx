@@ -223,7 +223,10 @@ function Result({ result, onAsk, askLabel }) {
 // So sánh ngân hàng (việc 18 tuần 3): gọi POST /api/banks/rank cho đúng khoản vay vừa tính.
 // Mọi số lấy từ API (rank_banks() ở backend), giao diện không tự tính.
 // Dữ liệu chưa có lãi sau ưu đãi nên gửi lãi trong form làm assumed_floating_rate.
-function BankCompare({ result }) {
+// Thứ hạng: cùng tổng chi phí thì cùng hạng (dữ liệu nhiều ngân hàng giống nhau khi dùng chung lãi giả định)
+const sharedRank = (ranked, i) => ranked.findIndex((b) => b.total_cost === ranked[i].total_cost) + 1;
+
+function BankCompare({ result, banks }) {
   const { est, bank, price } = result;
   const [state, setState] = useState({ status: "idle" });
   useEffect(() => { setState({ status: "idle" }); }, [result]); // tính lại thì bảng cũ không còn đúng
@@ -275,6 +278,11 @@ function BankCompare({ result }) {
 
   const { ranked, excluded, assumptions, updated_at: updated } = state.data;
   const assumedRate = assumptions?.floating_rate;
+  const tied = ranked.some((b, i) => sharedRank(ranked, i) !== i + 1);
+  // Có giá nhà nhưng ngân hàng chưa công bố tỷ lệ cho vay tối đa thì không loại được, phải nói rõ
+  const noLtv = price
+    ? ranked.filter((b) => banks?.find((x) => x.id === b.id)?.loan_limit?.max_ltv_percent == null).map((b) => b.short_name)
+    : [];
   return (
     <section aria-labelledby="bank-compare" className={shell}>
       <div>
@@ -287,7 +295,7 @@ function BankCompare({ result }) {
         <ol className="flex flex-col divide-y divide-line">
           {ranked.map((b, i) => (
             <li key={b.id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-mint text-xs font-medium text-brand">{i + 1}</span>
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-mint text-xs font-medium text-brand" aria-label={`Hạng ${sharedRank(ranked, i)}`}>{sharedRank(ranked, i)}</span>
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
                   {b.short_name}
@@ -311,6 +319,16 @@ function BankCompare({ result }) {
             </li>
           ))}
         </ol>
+      )}
+      {tied && (
+        <p className="text-[13px] leading-relaxed text-muted">
+          Các ngân hàng cùng số thứ hạng có tổng chi phí bằng nhau; ngân hàng đứng trước không phải là tốt hơn.
+        </p>
+      )}
+      {noLtv.length > 0 && (
+        <p className="text-[13px] leading-relaxed text-muted">
+          {noLtv.join(", ")} chưa công bố tỷ lệ cho vay tối đa trên giá nhà, nên chưa kiểm tra được khoản vay có vượt mức hay không. Bạn hỏi trực tiếp ngân hàng.
+        </p>
       )}
       {excluded.length > 0 && (
         <div className="rounded-xl bg-soft px-4 py-3">
@@ -506,7 +524,8 @@ export default function LoanForm({ values: v, onChange, onClose, onAsk, askLabel
                 <p className="text-muted">
                   {ir.promo_rate != null && `Ưu đãi ${String(ir.promo_rate).replace(".", ",")}%/năm trong ${ir.promo_duration_months} tháng đầu. `}
                   {ir.floating_rate_estimated != null && `Sau ưu đãi ước tính ${String(ir.floating_rate_estimated).replace(".", ",")}%/năm (lãi tham chiếu + biên độ ${String(ir.floating_margin).replace(".", ",")}%). `}
-                  {bank.loan_limit?.max_ltv_percent != null && `Cho vay tối đa ${bank.loan_limit.max_ltv_percent}% giá trị nhà, thời hạn tối đa ${bank.loan_limit.max_loan_term_years} năm. `}
+                  {bank.loan_limit?.max_ltv_percent != null && `Cho vay tối đa ${bank.loan_limit.max_ltv_percent}% giá trị nhà. `}
+                  {bank.loan_limit?.max_loan_term_years != null && `Thời hạn tối đa ${bank.loan_limit.max_loan_term_years} năm. `}
                   Cập nhật {fmtDate(bank.last_updated)}.
                 </p>
               </div>
@@ -559,7 +578,7 @@ export default function LoanForm({ values: v, onChange, onClose, onAsk, askLabel
         <button type="button" onClick={reset} className="text-sm font-medium underline max-sm:min-h-11 underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand">
           Nhập lại
         </button>
-        <p className="text-xs text-muted sm:ml-auto">Chỉ cần số tiền vay và thời hạn. Không cần nhập họ tên, số CCCD hay số tài khoản; thông tin không được lưu lại.</p>
+        <p className="text-xs text-muted sm:ml-auto">Chỉ cần số tiền vay và thời hạn. Không cần nhập họ tên, số CCCD hay số tài khoản; thông tin trong bảng này không lưu trên máy chủ, trừ khi bạn gửi vào cuộc trò chuyện.</p>
       </div>
       </div>
 
@@ -568,7 +587,7 @@ export default function LoanForm({ values: v, onChange, onClose, onAsk, askLabel
         {result ? (
           <div className="flex flex-col gap-4">
             <Result result={result} onAsk={ask} askLabel={askLabel} />
-            <BankCompare result={result} />
+            <BankCompare result={result} banks={banks} />
           </div>
         ) : <EmptyResult />}
       </div>

@@ -409,7 +409,7 @@ async def test_cancel_comparison_does_not_call_completion_or_ranker():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("partial", [False, True])
-async def test_comparison_provider_failure_does_not_commit_completed_state(partial):
+async def test_comparison_provider_failure_returns_code_answer(partial):
     from app.domain.ports.chat_completion import ChatProviderUnavailable
 
     error = ChatProviderUnavailable(code="MODEL_UNAVAILABLE")
@@ -441,15 +441,15 @@ async def test_comparison_provider_failure_does_not_commit_completed_state(parti
     )
     events = []
 
-    with pytest.raises(ChatProviderUnavailable) as caught:
-        async for event in case.execute(ChatRequest(uuid4(), uuid4(), "20 năm", None)):
-            events.append(event)
+    async for event in case.execute(ChatRequest(uuid4(), uuid4(), "20 năm", None)):
+        events.append(event)
 
-    assert caught.value is error
-    assert events == []
-    assert repository.failure["error_code"] == "MODEL_UNAVAILABLE"
-    assert repository.committed_answer is None and repository.state_update is None
-    assert repository.bank_compare_session == state
+    # Backend đã xếp hạng xong nên khách vẫn nhận được bảng do mã dựng, không có phần dở dang của mô hình.
+    assert events[-1].event == "done"
+    assert repository.failure is None
+    assert "Nội dung chưa hoàn tất" not in repository.committed_answer
+    assert repository.committed_answer == "".join(e.data["text"] for e in events if e.event == "delta")
+    assert repository.committed_answer.startswith("So sánh tham khảo")
     assert len(ranker.calls) == 1
 
 

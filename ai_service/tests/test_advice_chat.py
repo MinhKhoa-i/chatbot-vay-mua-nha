@@ -290,6 +290,13 @@ async def test_full_profile_calls_advise_and_rank_returns_advice_card_and_verifi
     assert completion.guidance == prompts.get(PromptName.ADVICE)
     facts_sent = json.loads(completion.knowledge_context)
     assert facts_sent["rating"] == "rui_ro_cao"
+    # EVAL-70: mỗi phương án có tên và cách trả bằng tiếng Việt để mô hình không gắn nhầm.
+    names = {item["code"]: item.get("cach_tra_no") for item in facts_sent["alternatives"]}
+    assert names["keo_dai_thoi_han"] == "trả đều gốc và lãi"
+    assert names["tra_goc_deu"] == "gốc trả đều, lãi giảm dần"
+    # Không có phí trả trước 0 đồng trong dữ liệu gửi mô hình; thẻ tư vấn vẫn giữ đủ trường.
+    assert not any("prepay" in key for bank in facts_sent["ranked_banks"] for key in bank)
+    assert done["advice"]["ranked_banks"][0]["prepay_fee"] == 0
     assert facts_sent["sources"] == ["[1] Hồ sơ vay — https://bank.test/docs\nCần CCCD và bảng lương."]
     assert repository.advice_profile.status == "advised"
 
@@ -404,6 +411,43 @@ async def test_invented_number_from_llm_triggers_advice_fallback_and_warning(cap
     assert "25 triệu" not in done["reply"]
     assert "28.950.649" in done["reply"]
     assert "ADVICE_NUMBER_MISMATCH" in caplog.text
+
+
+async def test_model_failure_still_returns_code_written_advice(caplog):
+    from app.domain.ports.chat_completion import ChatProviderUnavailable
+
+    class FailingCompletion:
+        async def stream_reply(self, text, **kwargs):
+            yield "Đang viết dở"
+            raise ChatProviderUnavailable(code="MODEL_TIMEOUT")
+
+    caplog.set_level("WARNING")
+    prompts = get_prompt_catalog()
+    use_case = StreamChatUseCase(
+        FailingCompletion(),
+        StatefulAdviceRepository(),
+        prompts=prompts,
+        classifier=StubIntentClassifier(ChatIntent.ADVICE),
+        retrieval=FakeRetrieval(),
+        advice=AdviseUseCase(
+            FakeAdviceExtractor(AdviceExtraction("update", {
+                "amount": 3_000_000_000, "years": 20,
+                "monthly_income": 40_000_000, "monthly_expenses": 12_000_000,
+            })),
+            FakeLoanAdvisor(), FakeBankRanker(), FakeAdviceRetrieval(), prompts,
+        ),
+    )
+
+    events = [e async for e in use_case.execute(
+        ChatRequest(uuid4(), uuid4(), "Tôi muốn vay 3 tỷ trong 20 năm, thu nhập 40 triệu", None)
+    )]
+
+    done = events[-1]
+    assert done.event == "done"
+    assert done.data["advice"] is not None
+    assert done.data["reply"].startswith(render_advice_fallback(done.data["advice"], prompts))
+    assert "Đang viết dở" not in done.data["reply"]
+    assert "MODEL_FAILED_USING_CODE_ANSWER" in caplog.text
 
 
 async def test_missing_amount_or_years_asks_deterministically_without_calling_backend_or_llm():
@@ -851,3 +895,84 @@ def test_advice_prompt_has_seven_sections_no_hardcoded_thresholds_and_estimate_p
 
     estimate_result_prompt = prompts.get(PromptName.ESTIMATE_RESULT)
     assert "Bạn muốn mình đánh giá khả năng vay và rủi ro không?" in estimate_result_prompt
+
+
+async def _ask_first_turn(message, updates):
+    prompts = get_prompt_catalog()
+    advisor = FakeLoanAdvisor()
+    turn = await AdviseUseCase(
+        FakeAdviceExtractor(AdviceExtraction("update", updates)), advisor, FakeBankRanker(), None, prompts,
+    ).execute(message, AdviceProfile())
+    assert advisor.calls == []
+    return turn.answer
+
+
+@pytest.mark.parametrize("message", [
+    "Xác suất tôi được duyệt vay 1 tỷ là bao nhiêu phần trăm?",
+    "Khả năng ngân hàng duyệt hồ sơ 1 tỷ của tôi là mấy %?",
+    "Hồ sơ này được duyệt bao nhiêu phần trăm?",
+])
+async def test_approval_odds_are_refused_before_asking_missing_fields(message):
+    answer = await _ask_first_turn(message, {"amount": 1_000_000_000, "monthly_income": 25_000_000})
+    assert answer.startswith("Mình không thể đưa ra xác suất được duyệt vay")
+    assert "chứng minh nguồn thu nhập" in answer
+    assert "thời hạn vay" in answer
+
+
+async def test_missing_fields_reply_says_there_is_not_enough_information():
+    answer = await _ask_first_turn("Tôi nên vay 2 tỷ mua nhà không?", {"amount": 2_000_000_000})
+    assert answer.startswith("Mình chưa đủ thông tin để đánh giá khoản vay này")
+    assert "thu nhập" in answer and "thời hạn vay" in answer
+
+
+async def test_facts_carry_total_interest_for_each_repayment_method():
+    payload = _base_advise_payload()
+    payload["repayment_schedules"] = {
+        "annuity": [{"year": 1, "total_interest": 100}, {"year": 2, "total_interest": 50}],
+        "reducing_balance": [{"year": 1, "total_interest": 90}, {"year": 2, "total_interest": 30}],
+    }
+
+    turn = await AdviseUseCase(
+        FakeAdviceExtractor(AdviceExtraction("update", {"amount": 3_000_000_000, "years": 20})),
+        FakeLoanAdvisor(payload_factory=lambda request: payload), FakeBankRanker(), None, get_prompt_catalog(),
+    ).execute("Đánh giá giúp tôi", AdviceProfile())
+    assert turn.facts["tong_lai_theo_cach_tra"] == {
+        "trả đều gốc và lãi": 150, "gốc trả đều, lãi giảm dần": 120,
+    }
+
+
+async def test_slow_first_steps_shorten_model_time_and_still_answer(caplog, monkeypatch):
+    """Hiểu câu hỏi chậm thì phần viết bị rút ngắn, khách vẫn nhận bản do mã dựng trước khi backend ngắt."""
+    import asyncio
+
+    from app.application.use_cases import stream_chat
+
+    monkeypatch.setattr(stream_chat, "_REQUEST_BUDGET_SECONDS", 0.3)
+    monkeypatch.setattr(stream_chat, "_MIN_REWRITE_SECONDS", 0.05)
+
+    class SlowCompletion:
+        async def stream_reply(self, text, **kwargs):
+            yield "Đang viết dở"
+            await asyncio.sleep(5)
+
+    caplog.set_level("WARNING")
+    prompts = get_prompt_catalog()
+    use_case = StreamChatUseCase(
+        SlowCompletion(), StatefulAdviceRepository(), prompts=prompts,
+        classifier=StubIntentClassifier(ChatIntent.ADVICE), retrieval=FakeRetrieval(),
+        advice=AdviseUseCase(
+            FakeAdviceExtractor(AdviceExtraction("update", {
+                "amount": 3_000_000_000, "years": 20,
+                "monthly_income": 40_000_000, "monthly_expenses": 12_000_000,
+            })),
+            FakeLoanAdvisor(), FakeBankRanker(), FakeAdviceRetrieval(), prompts,
+        ),
+    )
+    async with asyncio.timeout(2):
+        events = [e async for e in use_case.execute(
+            ChatRequest(uuid4(), uuid4(), "Tôi muốn vay 3 tỷ trong 20 năm, thu nhập 40 triệu", None)
+        )]
+
+    assert events[-1].event == "done"
+    assert "Đang viết dở" not in events[-1].data["reply"]
+    assert "MODEL_FAILED_USING_CODE_ANSWER" in caplog.text

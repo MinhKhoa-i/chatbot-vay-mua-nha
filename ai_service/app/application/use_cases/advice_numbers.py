@@ -124,6 +124,135 @@ def _payment_line(scenario: dict) -> str:
     return line
 
 
+# Cùng mốc với prompt advice.md (mục "Tuổi và nghỉ hưu").
+_RETIREMENT_REMINDER_AGE = 50
+_METHOD_TEXT = {"annuity": "trả đều gốc và lãi", "reducing_balance": "gốc trả đều, lãi giảm dần"}
+
+_CHANGE_TEXT = (
+    ("monthly_income", "thu nhập", "/tháng"),
+    ("monthly_expenses", "chi tiêu", "/tháng"),
+    ("existing_monthly_debt", "trả nợ khác", "/tháng"),
+    ("property_value", "giá nhà", ""),
+    ("own_capital", "vốn tự có", ""),
+)
+
+
+def _option_line(label: str, first, peak, dti, interest) -> str:
+    """Một dòng phương án: tiền trả, DTI, tổng lãi; phần nào backend không trả thì bỏ qua."""
+    parts = []
+    if first is not None and peak is not None and peak > first:
+        parts.append(f"tháng đầu {format_vnd(first)} đ, tháng cao nhất {format_vnd(peak)} đ")
+    elif first is not None:
+        parts.append(f"trả {format_vnd(first)} đ/tháng")
+    elif peak is not None:
+        parts.append(f"trả cao nhất {format_vnd(peak)} đ/tháng")
+    if dti is not None:
+        parts.append(f"chiếm {format_rate(dti)}% thu nhập")
+    if interest is not None:
+        parts.append(f"tổng lãi {format_vnd(interest)} đ")
+    return f"- {label}: {', '.join(parts)}" if parts else ""
+
+
+def _change_label(changes: dict) -> str:
+    """Phần khách đổi ngoài khoản vay (thu nhập, chi tiêu…), để dòng kịch bản nói rõ đang tính theo gì."""
+    parts = [f"{text} {format_vnd(changes[name])} đ{unit}" for name, text, unit in _CHANGE_TEXT
+             if changes.get(name) is not None]
+    return f" (khi {', '.join(parts)})" if parts else ""
+
+
+def _loan_label(loan: dict) -> str:
+    parts = [f"Vay {format_vnd(loan['amount'])} đ"] if loan.get("amount") is not None else []
+    if loan.get("years") is not None:
+        parts.append(f"{loan['years']} năm")
+    if loan.get("rate") is not None:
+        parts.append(f"lãi {format_rate(loan['rate'])}%/năm")
+    if loan.get("method") in _METHOD_TEXT:
+        parts.append(_METHOD_TEXT[loan["method"]])
+    return ", ".join(parts)
+
+
+def _requested_lines(facts: dict) -> str:
+    """Các kịch bản khách nhờ thử trong câu hỏi, kèm cách trả gốc đều ở đúng kịch bản đó."""
+    lines = []
+    for item in facts.get("kich_ban_khach_hoi") or ():
+        loan = item.get("input") or {}
+        change = _change_label(item.get("thay_doi") or {})
+        line = _option_line(_loan_label(loan) + change, item.get("first_payment"), item.get("max_payment"),
+                            item.get("dti_percent"), item.get("total_interest"))
+        if not line:
+            continue
+        residual = item.get("residual_monthly")
+        if residual is not None:
+            line += f", mỗi tháng {'còn thiếu' if residual < 0 else 'còn lại'} {format_vnd(abs(residual))} đ"
+        lines.append(line)
+        for option in item.get("phuong_an_thay_the") or ():
+            if option.get("code") == "tra_goc_deu":
+                lines.append(_option_line(_loan_label({**option, "rate": loan.get("rate")}) + change,
+                                          None, option.get("monthly_payment"), option.get("dti_percent"),
+                                          option.get("total_interest")))
+    return "\n".join(["Các trường hợp bạn nhờ tính thêm:", *lines]) if lines else ""
+
+
+def _alternative_lines(facts: dict) -> str:
+    lines = []
+    for item in facts.get("alternatives") or ():
+        if not isinstance(item, dict):
+            continue
+        if item.get("code") == "them_nguoi_cung_tra":
+            if item.get("extra_monthly_income") is not None:
+                lines.append("- Thêm người cùng trả nợ: cần thêm khoảng "
+                             f"{format_vnd(item['extra_monthly_income'])} đ thu nhập mỗi tháng")
+            continue
+        line = _option_line(_loan_label(item), None, item.get("monthly_payment"),
+                            item.get("dti_percent"), item.get("total_interest"))
+        if line and item.get("code") == "tra_goc_deu":
+            line += " (giảm tổng lãi nhưng tháng đầu nặng hơn, sau đó giảm dần)"
+        if line:
+            lines.append(line)
+    if not lines:
+        return ""
+    base = (facts.get("rate_scenarios") or [{}])[0]
+    heading = "Phương án để so sánh"
+    if base.get("total_interest") is not None:
+        heading += f" (khoản vay hiện tại có tổng lãi {format_vnd(base['total_interest'])} đ)"
+    return "\n".join([f"{heading}:", *lines])
+
+
+def _risk_line(facts: dict) -> str:
+    text = "Hai rủi ro cần tính trước là lãi tăng và thu nhập giảm."
+    for item in facts.get("income_scenarios") or ():
+        income, residual = item.get("monthly_income"), item.get("residual")
+        if income is not None and residual is not None:
+            state = "còn thiếu" if residual < 0 else "còn lại"
+            text += (f" Nếu thu nhập chỉ còn {format_vnd(income)} đ/tháng, sau trả nợ và chi tiêu bạn "
+                     f"{state} {format_vnd(abs(residual))} đ.")
+            break
+    fund = facts.get("emergency_fund") or {}
+    if fund.get("amount") is not None:
+        text += f" Quỹ dự phòng tham khảo khoảng {format_vnd(fund['amount'])} đ ({fund['months']} tháng)."
+    return text
+
+
+def _guidance_lines(facts: dict) -> str:
+    """Lời khuyên theo góp ý chuyên môn (#143): HS-02, HS-09, HS-05, HS-07."""
+    profile = facts.get("input") or {}
+    reduced = next((item.get("amount") for item in facts.get("alternatives") or ()
+                    if isinstance(item, dict) and item.get("code") == "giam_khoan_vay"), None)
+    lines = []
+    if facts.get("rating") == "rui_ro_cao" or reduced is not None:
+        prefix = "Bạn chưa nên chốt mua ở phương án hiện tại. " if facts.get("rating") == "rui_ro_cao" else ""
+        target = f" để khoản vay về gần {format_vnd(reduced)} đ" if reduced is not None else ""
+        lines.append(f"- {prefix}Hai hướng thực tế là chọn căn nhà giá thấp hơn{target}, hoặc hoãn mua để "
+                     "tích lũy thêm vốn tự có và quỹ dự phòng.")
+    if (profile.get("age") or 0) >= _RETIREMENT_REMINDER_AGE and facts.get("age_at_maturity") is not None:
+        lines.append(f"- Khi trả xong khoản vay bạn {facts['age_at_maturity']} tuổi, nên cần tính trước nguồn trả nợ "
+                     "sau khi nghỉ hưu.")
+    if profile.get("promo_duration_months"):
+        lines.append("- Trong thời gian ưu đãi, mỗi tháng nên để riêng phần chênh lệch giữa khoản trả sau ưu đãi và "
+                     "khoản trả trong ưu đãi làm dự phòng.")
+    return "\n".join(["Gợi ý cho bạn:", *lines]) if lines else ""
+
+
 def render_advice_fallback(facts: dict, prompts: PromptCatalog) -> str:
     """Bản tư vấn ngắn, mọi số do code điền từ facts (kết quả /api/advise)."""
     scenarios = [item for item in facts.get("rate_scenarios") or () if isinstance(item, dict)]
@@ -142,7 +271,12 @@ def render_advice_fallback(facts: dict, prompts: PromptCatalog) -> str:
             residual_line += (f" Mức còn lại tối thiểu tham khảo cho hộ của bạn là "
                               f"{format_vnd(facts['min_residual'])} đ.")
 
-    missing = [ADVICE_FIELD_LABELS.get(name, name) for name in facts.get("missing_fields") or ()]
+    missing_fields = list(facts.get("missing_fields") or ())
+    profile = facts.get("input") or {}
+    if missing_fields and profile.get("existing_monthly_debt") and profile.get("existing_debt_months") is None:
+        # Góp ý HS-08 (#143). Không còn trường thiếu thì luồng chat đã tự nối câu hỏi này.
+        missing_fields.insert(0, "existing_debt_months")
+    missing = [ADVICE_FIELD_LABELS.get(name, name) for name in missing_fields]
     missing_line = f"Để đánh giá sát hơn, bạn cho mình biết thêm: {', '.join(missing)}." if missing else ""
 
     assumption_line = ""
@@ -156,6 +290,10 @@ def render_advice_fallback(facts: dict, prompts: PromptCatalog) -> str:
         rating_text=RATING_TEXT.get(facts.get("rating"), "chưa xác định"),
         payment_lines=payment_lines,
         residual_line=residual_line,
+        requested_lines=_requested_lines(facts),
+        risk_line=_risk_line(facts),
+        alternative_lines=_alternative_lines(facts),
+        guidance_lines=_guidance_lines(facts),
         missing_line=missing_line,
         assumption_line=assumption_line,
         updated_at=format_date(facts["updated_at"]) if facts.get("updated_at") else "chưa rõ",

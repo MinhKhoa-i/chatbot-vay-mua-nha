@@ -9,3 +9,4 @@ class ChatIntent(StrEnum):
     ESTIMATE = "estimate"
     BANK_COMPARE = "bank_compare"
     ADVICE = "advice"
+    LIMIT = "limit"

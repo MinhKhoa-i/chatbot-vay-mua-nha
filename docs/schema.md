@@ -73,7 +73,7 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
 | Tên trường | Kiểu dữ liệu | Bắt buộc | Mô tả & Ý nghĩa nghiệp vụ | Ví dụ |
 |:---|:---:|:---:|:---|:---|
 | `summary` | `string` | **Có** | Tóm tắt các điểm nổi bật của chính sách ưu đãi. | `"Lãi suất ưu đãi 5.2% trong 12 tháng, ân hạn gốc 12 tháng"` |
-| `grace_period_months` | `integer` | **Có** | Thời gian ân hạn trả nợ gốc tối đa (số tháng). Nhập `0` nếu không có. | `12`, `24` |
+| `grace_period_months` | `integer` hoặc `null` | **Có** | Thời gian ân hạn trả nợ gốc tối đa (số tháng). Nhập `0` nếu ngân hàng không cho ân hạn, `null` nếu chưa công bố. | `12`, `24` |
 | `early_repayment_penalty` | `object` | **Có** | Quy định mức phí phạt khi tất toán hoặc trả nợ trước hạn. | Xem mục 2.3.1 |
 | `special_offers` | `array[string]`| Không | Các quà tặng, giảm phí dịch vụ hoặc chương trình kết nối đối tác. | `["Tặng tài khoản số đẹp", "Miễn phí thẩm định giá"]` |
 | `offers` | `array[object]` | Không | Danh sách các chương trình ưu đãi chi tiết kèm ngày công bố và nguồn. | Xem mục 2.3.2 |
@@ -99,26 +99,28 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
 ---
 
 ### 2.4. Nhóm Hạn mức & Thời hạn (`loan_limit`)
+> **Quy tắc `null` (từ phiên bản 1.6.0):** số nào không chỉ ra được trên trang của ngân hàng thì để `null`, không điền mức "thường gặp". `null` nghĩa là **chưa có số công bố**, không phải là không giới hạn. Nơi dùng dữ liệu bỏ qua điều kiện đó hoặc ghi "Chưa công bố"; riêng ân hạn gốc, `/api/banks/rank` loại ngân hàng có `null` khi người dùng yêu cầu ân hạn.
+
 | Tên trường | Kiểu dữ liệu | Bắt buộc | Mô tả & Ý nghĩa nghiệp vụ | Ví dụ |
 |:---|:---:|:---:|:---|:---|
-| `max_ltv_percent` | `number` | **Có** | Tỷ lệ cho vay tối đa so với giá trị tài sản bảo đảm (Loan-to-Value %). | `70.0`, `80.0`, `100.0` |
+| `max_ltv_percent` | `number` hoặc `null` | **Có** | Tỷ lệ cho vay tối đa so với giá trị tài sản bảo đảm (Loan-to-Value %). | `70.0`, `80.0`, `100.0` |
 | `max_ltv_note` | `string` | Không | Ghi chú điều kiện đạt được LTV tối đa (ví dụ nếu bổ sung BĐS khác). | `"Tối đa 100% nếu có TSBĐ độc lập bổ sung, 70% nếu TSBĐ là chính ngôi nhà"` |
-| `max_loan_term_years` | `integer` | **Có** | Thời hạn vay vốn tối đa (số năm). | `30`, `35`, `45` |
-| `min_loan_term_years` | `integer` | Không | Thời hạn vay vốn tối thiểu (số năm). | `3`, `5` |
-| `max_loan_amount` | `number` hoặc `null` | Không | Hạn mức số tiền vay tối đa (VND). Để `null` nếu không giới hạn trần cố định. | `50000000000` (50 tỷ VND) |
-| `min_loan_amount` | `number` | Không | Số tiền cho vay tối thiểu (VND). | `100000000` (100 triệu VND) |
+| `max_loan_term_years` | `integer` hoặc `null` | **Có** | Thời hạn vay vốn tối đa (số năm). | `30`, `35`, `45` |
+| `min_loan_term_years` | `integer` hoặc `null` | Không | Thời hạn vay vốn tối thiểu (số năm). | `3`, `5` |
+| `max_loan_amount` | `number` hoặc `null` | Không | Hạn mức số tiền vay tối đa (VND). Để `null` nếu chưa công bố. | `50000000000` (50 tỷ VND) |
+| `min_loan_amount` | `number` hoặc `null` | Không | Số tiền cho vay tối thiểu (VND). | `100000000` (100 triệu VND) |
 
 ---
 
 ### 2.5. Nhóm Điều kiện Vay (`eligibility`)
 | Tên trường | Kiểu dữ liệu | Bắt buộc | Mô tả & Ý nghĩa nghiệp vụ | Ví dụ |
 |:---|:---:|:---:|:---|:---|
-| `min_age` | `integer` | **Có** | Độ tuổi tối thiểu của khách hàng tại thời điểm vay (năm). | `18` |
-| `max_age_at_loan_end` | `integer` | **Có** | Độ tuổi tối đa của khách hàng khi kết thúc thời hạn vay (năm). | `70`, `75` |
+| `min_age` | `integer` hoặc `null` | **Có** | Độ tuổi tối thiểu của khách hàng tại thời điểm vay (năm). | `18` |
+| `max_age_at_loan_end` | `integer` hoặc `null` | **Có** | Độ tuổi tối đa của khách hàng khi **kết thúc** thời hạn vay (năm). Nguồn chỉ nêu tuổi tại thời điểm vay thì để `null` và ghi vào `borrower_scope`. | `70`, `75` |
 | `borrower_scope` | `string` | **Có** | Đối tượng khách hàng được vay vốn. | `"Công dân Việt Nam, vay mua nhà cho bản thân hoặc người thân"` |
 | `min_monthly_income` | `number` hoặc `null` | Không | Mức thu nhập tối thiểu hàng tháng được khuyến nghị (VND). | `10000000` (10 triệu VND) |
 | `accepted_collateral` | `array[string]`| **Có** | Các loại tài sản được ngân hàng chấp nhận làm tài sản bảo đảm. | `["BĐS có Sổ đỏ/Sổ hồng", "HĐMB nhà ở dự án"]` |
-| `processing_time_days` | `string` | Không | Thời gian xử lý & phê duyệt hồ sơ tham khảo. | `"05 ngày làm việc kể từ khi nhận đủ hồ sơ"` |
+| `processing_time_days` | `string` hoặc `null` | Không | Thời gian xử lý & phê duyệt hồ sơ tham khảo. | `"05 ngày làm việc kể từ khi nhận đủ hồ sơ"` |
 | `general_requirements` | `array[string]`| **Có** | Danh sách các điều kiện tiên quyết cần đáp ứng. | `["Lịch sử CIC không có nợ xấu nhóm 2 trở lên", "Nguồn thu nhập ổn định"]` |
 | `required_documents` | `array[string]` | Không | Danh sách giấy tờ hồ sơ cần chuẩn bị theo công bố riêng của ngân hàng (`[]` nếu trang nguồn không liệt kê chi tiết). | `["CCCD/Hộ chiếu", "Hợp đồng lao động"]` |
 | `documents_note` | `string` | Không | Ghi chú nguồn hoặc lý do nếu `required_documents` để rỗng. | `"Trang sản phẩm không liệt kê danh sách hồ sơ chi tiết"` |
@@ -241,7 +243,7 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
             "required": ["summary", "grace_period_months", "early_repayment_penalty"],
             "properties": {
               "summary": { "type": "string" },
-              "grace_period_months": { "type": "integer", "minimum": 0 },
+              "grace_period_months": { "type": ["integer", "null"], "minimum": 0 },
               "early_repayment_penalty": {
                 "type": "object",
                 "required": ["fee_published", "rate_is_upper_bound", "description", "tiers"],
@@ -289,12 +291,12 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
             "type": "object",
             "required": ["max_ltv_percent", "max_loan_term_years"],
             "properties": {
-              "max_ltv_percent": { "type": "number", "minimum": 1, "maximum": 100 },
+              "max_ltv_percent": { "type": ["number", "null"], "minimum": 1, "maximum": 100 },
               "max_ltv_note": { "type": "string" },
-              "max_loan_term_years": { "type": "integer", "minimum": 1, "maximum": 50 },
-              "min_loan_term_years": { "type": "integer", "minimum": 1 },
+              "max_loan_term_years": { "type": ["integer", "null"], "minimum": 1, "maximum": 50 },
+              "min_loan_term_years": { "type": ["integer", "null"], "minimum": 1 },
               "max_loan_amount": { "type": ["number", "null"] },
-              "min_loan_amount": { "type": "number" }
+              "min_loan_amount": { "type": ["number", "null"] }
             }
           },
           "eligibility": {
@@ -307,15 +309,15 @@ Một bản ghi gói vay ngân hàng (`BankLoanPackage`) bao gồm 6 nhóm trư�
               "general_requirements"
             ],
             "properties": {
-              "min_age": { "type": "integer", "minimum": 18 },
-              "max_age_at_loan_end": { "type": "integer", "maximum": 80 },
+              "min_age": { "type": ["integer", "null"], "minimum": 18 },
+              "max_age_at_loan_end": { "type": ["integer", "null"], "maximum": 80 },
               "borrower_scope": { "type": "string" },
               "min_monthly_income": { "type": ["number", "null"] },
               "accepted_collateral": {
                 "type": "array",
                 "items": { "type": "string" }
               },
-              "processing_time_days": { "type": "string" },
+              "processing_time_days": { "type": ["string", "null"] },
               "general_requirements": {
                 "type": "array",
                 "items": { "type": "string" }

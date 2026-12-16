@@ -216,6 +216,7 @@ def test_upper_bound_flag_false_when_not_cap_or_not_applicable():
     ({"min_loan_amount": 2_000_000_000}, {}, "thấp hơn hạn mức tối thiểu"),
     ({"methods": ("annuity",)}, {"method": REDUCING_BALANCE}, "Không hỗ trợ phương thức"),
     ({"grace": 0}, {"grace_period_months": 6}, "ân hạn gốc vượt"),
+    ({"grace": None}, {"grace_period_months": 6}, "chưa công bố thời gian ân hạn gốc"),
     ({}, {"property_value": 1_100_000_000}, "vượt LTV tối đa"),  # 90.9% > 80%
 ])
 def test_exclusions(bank_kwargs, call_kwargs, reason):
@@ -227,6 +228,12 @@ def test_exclusions(bank_kwargs, call_kwargs, reason):
 
 def test_ltv_within_limit_is_kept():
     assert ids(rank_banks([make_bank("a")], P, N, property_value=1_250_000_000)) == ["a"]  # đúng 80%
+
+
+def test_unpublished_limits_do_not_exclude_bank():
+    bank = make_bank("a", grace=None, max_ltv_percent=None, max_loan_term_years=None, min_loan_term_years=None,
+                     max_loan_amount=None, min_loan_amount=None)
+    assert ids(rank_banks([bank], P, N, property_value=1_100_000_000)) == ["a"]
 
 
 # ---------- Kiểm tra đầu vào ----------

@@ -48,6 +48,20 @@ def test_vietcombank_markdown_contains_name_promo_rate_last_updated_and_source()
     assert "## 6. Hồ sơ" in md
 
 
+def test_bank_markdown_shows_unpublished_limits_instead_of_none():
+    for bank in json.loads(ingest_banks.DEFAULT_BANKS_SOURCE.read_text(encoding="utf-8"))["banks"]:
+        for key in ("max_ltv_percent", "max_loan_term_years", "min_loan_term_years", "min_loan_amount", "max_loan_amount"):
+            bank["loan_limit"][key] = None
+        for key in ("min_age", "max_age_at_loan_end", "min_monthly_income", "processing_time_days"):
+            bank["eligibility"][key] = None
+        bank["promotions"]["grace_period_months"] = None
+        md = ingest_banks.bank_markdown(bank)
+        assert "None" not in md
+        assert "Thời hạn vay tối đa: Chưa công bố; tối thiểu: Chưa công bố" in md
+        assert "Tuổi tối đa khi kết thúc khoản vay: Chưa công bố" in md
+        assert "Thời gian ân hạn nợ gốc tối đa: Chưa công bố" in md
+
+
 def test_bank_metadata_has_bank_code_and_stable_logical_id_across_runs():
     docs = ingest_banks.load_documents()
     vcb_doc = next(d for d in docs if d.bank_code == "vietcombank")

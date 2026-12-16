@@ -2,10 +2,11 @@ import json
 import logging
 import math
 import os
+import re
 import time
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 import httpx
@@ -14,10 +15,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import UUID4, BaseModel, Field, field_validator, model_validator
 
 from finance.advice import assess, load_reference
 from finance.calculator import ANNUITY, ltv, max_loan, prepay_fee, schedule
+from finance.limits import loan_limits, period_interest
 from finance.ranking import rank_banks
 
 logger = logging.getLogger(__name__)
@@ -65,6 +67,18 @@ def health():
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     session_id: Optional[str] = None
+    # Giao diện gửi lại cùng mã khi bấm "Thử lại" sau lỗi mạng/hết giờ để không ghi trùng tin nhắn
+    client_request_id: Optional[UUID4] = None
+
+
+# Số căn cước công dân: 12 chữ số, bắt đầu bằng 0 (mã tỉnh 001-096). Che trước khi gửi ai_service để số này
+# không vào kho hội thoại và không gửi tới mô hình. Số tiền không viết bắt đầu bằng 0 nên không bị che nhầm.
+_CITIZEN_ID = re.compile(r"(?<![\d.,])0\d{2}(?:[ .-]?\d{3}){3}(?![\d])")
+MASKED_ID = "[đã ẩn số căn cước]"
+
+
+def mask_citizen_id(text: str) -> str:
+    return _CITIZEN_ID.sub(MASKED_ID, text)
 
 
 # ---------------------------------------------------------------------------
@@ -76,10 +90,18 @@ class ChatRequest(BaseModel):
 # ---------------------------------------------------------------------------
 AI_DEFAULT_TIMEOUT = 60.0     # giây chờ ai_service trả lời (LLM có thể chậm)
 AI_MAX_ATTEMPTS = 3           # tổng số lần gửi, kể cả lần đầu
+# Tổng thời gian cho mọi lần thử, phải nhỏ hơn CHAT_TIMEOUT_MS (120 giây) của giao diện để khách
+# nhận được lỗi 502 có lời giải thích thay vì giao diện tự ngắt khi backend vẫn đang thử lại.
+AI_TOTAL_BUDGET = 110.0
+AI_MIN_ATTEMPT = 5.0          # còn ít hơn mức này thì không thử lại nữa
+# Lượt trước còn đang chạy ở ai_service: chờ rồi hỏi lại, không tính là một lần thử thất bại
+AI_WAIT_CODES = {"MESSAGE_PROCESSING", "CONVERSATION_BUSY"}
+AI_MAX_WAITS = 60
 SESSION_NAMESPACE = uuid5(NAMESPACE_URL, "chatbot-vay-mua-nha/session")
 
 # Cho phép test thay thế (không phải chờ thật, không gọi mạng thật)
 _sleep = time.sleep
+_now = time.monotonic
 _transport: httpx.BaseTransport | None = None
 
 
@@ -121,8 +143,8 @@ def _iter_events(response: httpx.Response):
         yield event, json.loads("\n".join(data))
 
 
-def _send_once(client: httpx.Client, url: str, payload: dict) -> dict:
-    """Gửi một lần, trả về dữ liệu event `done`."""
+def _send_once(client: httpx.Client, url: str, payload: dict, deadline: float = math.inf) -> dict:
+    """Gửi một lần, trả về dữ liệu event `done`. Quá `deadline` (theo `_now()`) thì coi là hết giờ."""
     try:
         with client.stream("POST", url, json=payload,
                            headers={"Accept": "text/event-stream"}) as response:
@@ -139,6 +161,8 @@ def _send_once(client: httpx.Client, url: str, payload: dict) -> dict:
                     error.retry_after = data.get("retry_after")
                     raise error
                 # `delta` là chữ tạm thời, chỉ dùng `reply` trong `done`
+                if _now() > deadline:  # timeout của httpx tính theo từng lần đọc, không tính cả luồng
+                    raise AIServiceError("AI_SERVICE_TIMEOUT", retryable=True)
     except httpx.TimeoutException as exc:
         raise AIServiceError("AI_SERVICE_TIMEOUT", retryable=True) from exc
     except httpx.RequestError as exc:
@@ -149,27 +173,42 @@ def _send_once(client: httpx.Client, url: str, payload: dict) -> dict:
 
 
 def ask_ai_service(message: str, session_id: str | None, base_url: str,
-        timeout: float | None = None, max_attempts: int = AI_MAX_ATTEMPTS) -> dict:
-    """Hỏi ai_service, trả về dữ liệu event `done` (có `reply`, `estimate`...)."""
+        timeout: float | None = None, max_attempts: int = AI_MAX_ATTEMPTS,
+        client_request_id: str | None = None, budget: float = AI_TOTAL_BUDGET) -> dict:
+    """Hỏi ai_service, trả về dữ liệu event `done` (có `reply`, `estimate`...).
+
+    `client_request_id` do giao diện gửi (bấm "Thử lại" dùng lại mã cũ) thì ai_service trả lại câu trả lời
+    đã lưu nếu lượt trước thật ra đã xong, không ghi trùng tin nhắn.
+    """
     if timeout is None:
         timeout = float(os.getenv("AI_SERVICE_TIMEOUT", AI_DEFAULT_TIMEOUT))
     url = f"{base_url}/api/v1/conversations/{conversation_id(session_id)}/messages"
-    payload = {"client_request_id": str(uuid4()), "text": message}  # giữ nguyên khi thử lại
+    payload = {"client_request_id": client_request_id or str(uuid4()), "text": message}  # giữ nguyên khi thử lại
+    deadline = _now() + budget
 
-    with httpx.Client(timeout=httpx.Timeout(timeout, connect=5.0), transport=_transport) as client:
-        for attempt in range(1, max_attempts + 1):
+    with httpx.Client(transport=_transport) as client:
+        attempt, waits = 1, 0
+        while True:
+            client.timeout = httpx.Timeout(min(timeout, max(deadline - _now(), 1.0)), connect=5.0)
             try:
-                done = _send_once(client, url, payload)
+                done = _send_once(client, url, payload, deadline)
             except AIServiceError as exc:
-                if not exc.retryable or attempt == max_attempts:
+                waiting = exc.code in AI_WAIT_CODES and waits < AI_MAX_WAITS
+                if not exc.retryable or (attempt == max_attempts and not waiting):
                     raise
-                wait = getattr(exc, "retry_after", None)
-                _sleep(float(wait) if isinstance(wait, (int, float)) else attempt)
+                retry_after = getattr(exc, "retry_after", None)
+                wait = float(retry_after) if isinstance(retry_after, (int, float)) else attempt
+                if _now() + wait + AI_MIN_ATTEMPT > deadline:
+                    raise  # hết ngân sách thời gian: báo lỗi ngay, không để giao diện tự ngắt
+                _sleep(wait)
+                if waiting:
+                    waits += 1
+                else:
+                    attempt += 1
                 continue
             if not isinstance(done.get("reply"), str):
                 raise AIServiceError("AI_SERVICE_INVALID_RESPONSE")
             return done
-    raise AIServiceError("AI_SERVICE_RETRY_EXHAUSTED")  # không tới được đây
 
 
 def ai_service_url() -> Optional[str]:
@@ -190,7 +229,8 @@ def chat(req: ChatRequest):
         # Chưa đặt AI_SERVICE_URL: giữ câu trả lời mẫu (docs/api.md mục 5)
         return {"reply": SAMPLE_REPLY, "updated_at": DATA_UPDATED, "estimate": None, "advice": None}
     try:
-        done = ask_ai_service(req.message, req.session_id, base_url)
+        done = ask_ai_service(mask_citizen_id(req.message), req.session_id, base_url,
+                              client_request_id=str(req.client_request_id) if req.client_request_id else None)
     except AIServiceError as exc:
         logger.warning("ai_service lỗi: %s (retryable=%s)", exc.code, exc.retryable)
         raise HTTPException(status_code=502, detail=AI_ERROR_DETAIL) from exc
@@ -513,6 +553,70 @@ def advise(req: AdviseRequest):
         return assess(**req.model_dump(), reference=_reference())
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# POST /api/limit (docs/api.md mục 3.7) và POST /api/interest (mục 3.8): ai_service gọi khi khách hỏi
+# hạn mức theo giới hạn tự nêu hoặc tiền lãi của một kỳ theo số ngày. Không tự thêm ngưỡng nào.
+# ---------------------------------------------------------------------------
+class _StrictNumbers(BaseModel):
+    @field_validator("*", mode="before")
+    @classmethod
+    def _khong_nhan_true_false(cls, value):
+        """Không cho true/false thay số (giống EstimateRequest)."""
+        if isinstance(value, bool):
+            raise ValueError("Phải là số, không nhận true/false")
+        return value
+
+
+class LimitCap(_StrictNumbers):
+    basis: Literal["purchase_price", "appraised_value"]
+    value: int = Field(gt=0, strict=True, description="Giá hợp đồng hoặc giá trị tài sản định giá (VND)")
+    percent: float = Field(gt=0, le=100, allow_inf_nan=False, description="Tỷ lệ cho vay tối đa (%)")
+
+
+class LimitOffer(_StrictNumbers):
+    name: Optional[str] = Field(None, max_length=60)
+    caps: list[LimitCap] = Field(min_length=1, max_length=4)
+
+
+class LimitRequest(_StrictNumbers):
+    offers: list[LimitOffer] = Field(default_factory=list, max_length=5)
+    desired_amount: Optional[int] = Field(None, gt=0, strict=True, description="Số tiền khách muốn vay (VND)")
+    purchase_price: Optional[int] = Field(None, gt=0, strict=True, description="Giá mua nhà (VND)")
+    own_capital: Optional[int] = Field(None, ge=0, strict=True, description="Vốn tự có (VND)")
+    monthly_income: Optional[int] = Field(None, gt=0, strict=True)
+    existing_monthly_debt: int = Field(0, ge=0, strict=True)
+    max_dti_percent: Optional[float] = Field(None, gt=0, le=100, allow_inf_nan=False,
+                                             description="Tỷ lệ trả nợ tối đa trên thu nhập do khách nêu (%)")
+    years: Optional[int] = Field(None, ge=1, le=35, strict=True)
+    method: Literal["annuity", "reducing_balance"] = ANNUITY
+    rates: list[Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]] = Field(default_factory=list, max_length=4)
+
+
+@app.post("/api/limit")
+def limit(req: LimitRequest):
+    try:
+        result = loan_limits(**req.model_dump())
+    except (ValueError, OverflowError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if not result["offers"] and result["desired_ltv_percent"] is None:
+        raise HTTPException(status_code=422, detail=(
+            "Cần giá trị tài sản kèm tỷ lệ cho vay, hoặc thu nhập kèm tỷ lệ trả nợ, thời hạn và lãi suất để tính hạn mức"))
+    return {"input": req.model_dump(), **result, "updated_at": DATA_UPDATED}
+
+
+class InterestRequest(_StrictNumbers):
+    balance: int = Field(gt=0, strict=True, description="Dư nợ gốc (VND)")
+    rate: float = Field(ge=0, le=100, allow_inf_nan=False, description="Lãi suất %/năm")
+    days: int = Field(ge=1, le=366, strict=True, description="Số ngày của kỳ tính lãi")
+    day_basis: Literal[360, 365] = 365
+
+
+@app.post("/api/interest")
+def interest(req: InterestRequest):
+    return {**req.model_dump(), "interest": period_interest(req.balance, req.rate, req.days, req.day_basis),
+            "updated_at": DATA_UPDATED}
 
 
 # advice trong event `done` của ai_service (Issue #107, docs/api.md mục 3.2 và 5)

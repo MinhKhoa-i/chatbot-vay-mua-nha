@@ -35,7 +35,7 @@ class MarkdownPromptCatalog:
                 PromptName.GROUNDING: {"knowledge_context": ""},
                 PromptName.RETRIEVAL_QUERY: {"previous_questions": "", "text": ""},
                 PromptName.GENERAL_GUIDANCE: {},
-                PromptName.ESTIMATE_QUESTIONS: {"fields": ""},
+                PromptName.ESTIMATE_QUESTIONS: {"ltv_line": "", "fields": ""},
                 PromptName.ESTIMATE_CONFIRMATION: {
                     "property_line": "", "amount": "", "years": "", "rate_text": "",
                     "method_text": "", "grace_text": "",
@@ -48,16 +48,22 @@ class MarkdownPromptCatalog:
                 PromptName.ESTIMATE_PROMO_TOO_LONG: {"promo_duration_months": "", "years": ""},
                 PromptName.BANK_COMPARE_QUESTIONS: {"fields_question": "", "assumed_rate_question": ""},
                 PromptName.ADVICE_QUESTIONS: {"fields": ""},
+                PromptName.LIMIT_RESULT: {"lines": "", "advice": ""},
+                PromptName.LIMIT_MISSING: {"known": "", "needs": ""},
+                PromptName.LIMIT_INTEREST_RESULT: {
+                    "interest": "", "balance": "", "rate": "", "days": "", "day_basis": "",
+                },
                 PromptName.ADVICE_WHAT_IF: {"table": "", "updated_at": ""},
                 PromptName.ADVICE_FALLBACK: {
                     "rating_text": "", "payment_lines": "", "residual_line": "", "missing_line": "",
-                    "assumption_line": "", "updated_at": "",
+                    "assumption_line": "", "updated_at": "", "requested_lines": "", "risk_line": "", "alternative_lines": "",
+                    "guidance_lines": "",
                 },
                 PromptName.BANK_COMPARE_RESULT: {
                     "amount": "", "years": "", "method_text": "", "prepay_text": "", "grace_text": "",
                     "property_text": "",
                     "ranked_text": "", "excluded_text": "", "assumptions_text": "", "updated_at": "",
-                    "sample_note": "",
+                    "sample_note": "", "cost_note": "",
                 },
             }
             if name in template_values:

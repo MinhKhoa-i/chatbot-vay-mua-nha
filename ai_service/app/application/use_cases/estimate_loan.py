@@ -1,12 +1,16 @@
 import asyncio
+import logging
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from app.domain.entities.estimate_session import EstimateSession
 from app.domain.entities.loan_estimate import ANNUITY, LoanEstimateInput, LoanEstimateResult
 from app.domain.ports.estimate_extractor import EstimateExtractionError, EstimateExtractor
+from app.domain.ports.limit_calculator import LimitCalculationError, LimitCalculator
 from app.domain.ports.loan_calculator import LoanCalculationError, LoanCalculator
 from app.domain.ports.prompt_catalog import PromptCatalog, PromptName
+
+logger = logging.getLogger(__name__)
 
 METHOD_TEXT = {
     "annuity": "trả đều gốc + lãi hằng tháng (niên kim)",
@@ -41,7 +45,11 @@ class EstimateTurn:
 class EstimateLoanUseCase:
     """Collect and confirm a loan scenario (method, optional promo) before invoking backend."""
 
-    def __init__(self, extractor: EstimateExtractor, calculator: LoanCalculator, prompts: PromptCatalog) -> None:
+    def __init__(
+        self, extractor: EstimateExtractor, calculator: LoanCalculator, prompts: PromptCatalog,
+        limits: LimitCalculator | None = None,
+    ) -> None:
+        self._limits = limits
         self._extractor = extractor
         self._calculator = calculator
         self._prompts = prompts
@@ -90,6 +98,7 @@ class EstimateLoanUseCase:
             return EstimateTurn(answer, replace(updated, grace_period_months=0))
         if updated.missing_fields:
             return EstimateTurn(self._prompts.get(PromptName.ESTIMATE_QUESTIONS).format(
+                ltv_line=await self._early_ltv_line(updated),
                 fields=", ".join(self._field_label(name, updated) for name in updated.missing_fields),
             ), updated)
         updated = replace(updated, status="awaiting_confirmation")
@@ -105,6 +114,21 @@ class EstimateLoanUseCase:
             rate_text=describe_rate(updated), method_text=METHOD_TEXT[updated.method],
             grace_text=grace_text,
         ), updated)
+
+    async def _early_ltv_line(self, session: EstimateSession) -> str:
+        """LTV chỉ cần giá nhà và số tiền vay, nên trả ngay trong lúc còn hỏi lãi suất (EVAL-50)."""
+        if self._limits is None or session.amount is None or session.property_value is None:
+            return ""
+        try:
+            async with asyncio.timeout(5):
+                result = await self._limits.limit(
+                    {"desired_amount": session.amount, "purchase_price": session.property_value})
+        except (LimitCalculationError, TimeoutError):
+            logger.warning("ESTIMATE_LTV_UNAVAILABLE")
+            return ""
+        return (f"Tỷ lệ vay/giá nhà (LTV) sơ bộ: {format_rate(result['desired_ltv_percent'])}% "
+                f"({format_vnd(session.amount)} / {format_vnd(session.property_value)} VND, theo giá nhà bạn cung cấp, "
+                "không phải giá trị thẩm định).\n\n")
 
     @staticmethod
     def _field_label(name: str, session: EstimateSession) -> str:

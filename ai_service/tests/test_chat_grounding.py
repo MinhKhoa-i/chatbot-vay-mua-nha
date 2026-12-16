@@ -424,3 +424,45 @@ def test_retrieval_number_guard_skips_ordinals_and_blocks_computed_terms(answer,
 
     sources = ("Thời hạn vay tối đa 35 năm. Phí trả nợ trước hạn 1-3% trong 5 năm đầu.",)
     assert retrieval_numbers_match(answer, sources=sources) is expected
+
+
+def _run_retrieval(grounded_context, answers):
+    class SequencedCompletion(ChatCompletionPort):
+        def __init__(self):
+            self.answers, self.guidances = list(answers), []
+
+        async def stream_reply(self, text, *, guidance="", **kwargs):
+            self.guidances.append(guidance)
+            answer = self.answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            yield answer
+
+    completion, repository = SequencedCompletion(), FakeRepository()
+
+    async def run():
+        return [event async for event in StreamChatUseCase(
+            completion, repository, prompts=get_prompt_catalog(),
+            retrieval=FakeRetrieval(grounded_context), classifier=StubIntentClassifier(ChatIntent.RETRIEVAL),
+        ).execute(ChatRequest(uuid4(), uuid4(), "Phí trả trước tính thế nào?", None))]
+
+    events = asyncio.run(run())
+    assert events[-1].event == "done"
+    return completion, repository
+
+
+def test_retrieval_rewrites_once_when_the_first_draft_invents_a_number(grounded_context):
+    completion, repository = _run_retrieval(grounded_context, [
+        "Ví dụ trả trước 123 triệu thì phí 7 triệu.", "Phí tính trên phần gốc trả trước, theo hợp đồng."])
+    assert repository.committed_answer.startswith("Phí tính trên phần gốc trả trước")
+    assert len(completion.guidances) == 2
+    assert "Chỉ nêu con số có nguyên văn" in completion.guidances[1]
+    assert "Chỉ nêu con số có nguyên văn" not in completion.guidances[0]
+
+
+def test_retrieval_falls_back_when_the_rewrite_also_fails(grounded_context):
+    from app.domain.ports.chat_completion import ChatProviderUnavailable
+
+    for second in ("Phí 9 triệu.", "", ChatProviderUnavailable(code="MODEL_UNAVAILABLE")):
+        _, repository = _run_retrieval(grounded_context, ["Phí 7 triệu.", second])
+        assert "không đưa số phỏng đoán" in repository.committed_answer

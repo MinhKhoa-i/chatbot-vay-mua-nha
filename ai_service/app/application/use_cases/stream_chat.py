@@ -3,7 +3,6 @@ import json
 import logging
 import re
 from collections.abc import AsyncIterator
-from dataclasses import asdict
 
 from app.application.services.chat_response_policy import ChatResponsePolicy
 from app.application.services.request_fingerprint import chat_request_fingerprint
@@ -21,7 +20,8 @@ from app.application.use_cases.bank_compare_numbers import (
     retrieval_numbers_match,
     unit_numbers,
 )
-from app.application.use_cases.compare_banks import CompareBanksUseCase
+from app.application.use_cases.calculate_limit import CalculateLimitUseCase
+from app.application.use_cases.compare_banks import CompareBanksUseCase, comparison_facts
 from app.application.use_cases.estimate_loan import EstimateLoanUseCase
 from app.domain.ports.loan_calculator import LoanCalculationError
 from app.domain.entities.bank_compare_session import BankCompareSession
@@ -39,12 +39,11 @@ from app.domain.ports.prompt_catalog import PromptCatalog, PromptName
 
 logger = logging.getLogger(__name__)
 _CITATION_LABEL_PATTERN = re.compile(r"\[(\d+)\]")
-_RETRIEVAL_NUMBER_FALLBACK = (
-    "Mình chưa thể đưa ra con số tính toán cụ thể vì nguyên tắc hệ thống không tự tính nhẩm ngoài "
-    "tài liệu đã xác minh. Nếu bạn cần ước tính khoản trả nợ theo kịch bản riêng, hãy cung cấp số tiền vay, "
-    "thời hạn, phương thức trả nợ và lãi suất giả định để dùng công cụ mô phỏng, hoặc xác nhận trực tiếp với ngân hàng.\n\n"
-    "Lưu ý: Thông tin chỉ mang tính tham khảo và nên xác nhận trực tiếp với ngân hàng tại thời điểm vay."
-)
+# Backend chờ 60 giây mỗi lần gọi. Tính từ lúc nhận câu hỏi, mọi bước (hiểu câu hỏi, gọi backend, viết, viết lại)
+# phải xong trước mốc này; nếu không backend ngắt kết nối và khách không nhận được gì.
+_REQUEST_BUDGET_SECONDS = 55.0
+_MODEL_TIMEOUT_SECONDS = 45.0
+_MIN_REWRITE_SECONDS = 5.0
 
 
 def _cited_sources(answer: str, citations: tuple[str, ...]) -> tuple[str, ...]:
@@ -71,8 +70,10 @@ class StreamChatUseCase:
         estimate: EstimateLoanUseCase | None = None,
         bank_compare: CompareBanksUseCase | None = None,
         advice: AdviseUseCase | None = None,
+        limit: CalculateLimitUseCase | None = None,
     ) -> None:
         self._prompts = prompts
+        self._limit = limit
         self._estimate = estimate
         self._bank_compare = bank_compare
         self._advice = advice
@@ -86,6 +87,7 @@ class StreamChatUseCase:
     async def execute(self, request: ChatRequest) -> AsyncIterator[ChatEvent]:
         snapshot = None
         stage = "claim"
+        deadline = asyncio.get_running_loop().time() + _REQUEST_BUDGET_SECONDS
         try:
             request_hash = chat_request_fingerprint(
                 request.conversation_id, request.text, request.expected_version
@@ -211,15 +213,26 @@ class StreamChatUseCase:
                             estimate_state = EstimateSession()
                         if snapshot.bank_compare_session.active:
                             bank_compare_state = BankCompareSession()
+            limit_turn = None
+            if intent == ChatIntent.LIMIT:
+                stage = "limit"
+                if self._limit is None:
+                    raise ChatError("LIMIT_NOT_CONFIGURED", stage="limit", retryable=False)
+                limit_turn = await self._limit.execute(request.text, history=snapshot.history)
+                if not limit_turn.handled:
+                    intent = ChatIntent.RETRIEVAL
             # Khách hỏi xen ngang khi luồng tư vấn còn đang hỏi hồ sơ (#135): trả lời câu đó rồi hỏi tiếp.
             advice_interrupted = (
-                intent in {ChatIntent.RETRIEVAL, ChatIntent.GENERAL}
+                intent in {ChatIntent.RETRIEVAL, ChatIntent.GENERAL, ChatIntent.LIMIT}
                 and snapshot.advice_profile.active
                 and advice_turn is not None and not advice_turn.handled
             )
             if intent == ChatIntent.ESTIMATE:
                 grounded = GroundedContext((), "", ())
                 deterministic = estimate_turn.answer
+            elif intent == ChatIntent.LIMIT:
+                grounded = GroundedContext((), "", ())
+                deterministic = limit_turn.answer
             elif intent == ChatIntent.ADVICE:
                 if advice_turn.facts is not None:
                     context = json.dumps(advice_turn.facts, ensure_ascii=False, default=str)
@@ -232,10 +245,10 @@ class StreamChatUseCase:
                     deterministic = advice_turn.answer
             elif intent == ChatIntent.BANK_COMPARE:
                 if bank_compare_turn.result is not None:
-                    context = json.dumps({
-                        "scenario": asdict(bank_compare_turn.session),
-                        "result": asdict(bank_compare_turn.result),
-                    }, ensure_ascii=False, default=str)
+                    context = json.dumps(
+                        comparison_facts(bank_compare_turn.session, bank_compare_turn.result),
+                        ensure_ascii=False, default=str,
+                    )
                     grounded = GroundedContext((), context, ())
                     deterministic = None
                 else:
@@ -249,6 +262,7 @@ class StreamChatUseCase:
                 stage = "prompt"
                 deterministic = self._response_policy.deterministic_reply(intent, request.text, grounded)
             answer_parts: list[str] = []
+            model_failed = False
             if deterministic is not None:
                 answer_parts.append(deterministic)
                 yield ChatEvent("delta", {"text": deterministic})
@@ -266,8 +280,14 @@ class StreamChatUseCase:
                     if advice_interrupted:
                         guidance = f"{guidance}\n\n{self._prompts.get(PromptName.ADVICE_INTERRUPTION)}"
                 stage = "model"
+                model_seconds = min(
+                    _MODEL_TIMEOUT_SECONDS,
+                    max(deadline - asyncio.get_running_loop().time(), _MIN_REWRITE_SECONDS),
+                )
+                # Tư vấn và so sánh đã có số từ backend: mô hình lỗi thì vẫn trả bản do mã dựng.
+                has_code_answer = intent in {ChatIntent.ADVICE, ChatIntent.BANK_COMPARE}
                 try:
-                    async with asyncio.timeout(45):
+                    async with asyncio.timeout(model_seconds):
                         async for fragment in self._completion.stream_reply(
                             request.text,
                             history=snapshot.history,
@@ -278,12 +298,21 @@ class StreamChatUseCase:
                             answer_parts.append(fragment)
                             if intent not in {ChatIntent.BANK_COMPARE, ChatIntent.RETRIEVAL, ChatIntent.ADVICE}:
                                 yield ChatEvent("delta", {"text": fragment})
-                except TimeoutError as exc:
-                    raise ChatProviderUnavailable(code="MODEL_TIMEOUT") from exc
+                except (TimeoutError, ChatProviderUnavailable) as exc:
+                    error = exc if isinstance(exc, ChatProviderUnavailable) else (
+                        ChatProviderUnavailable(code="MODEL_TIMEOUT")
+                    )
+                    if not has_code_answer:
+                        raise error from exc
+                    logger.warning("MODEL_FAILED_USING_CODE_ANSWER intent=%s code=%s", intent.value, error.code)
+                    model_failed = True
             answer = "".join(answer_parts)
             if intent == ChatIntent.ADVICE and deterministic is None:
                 used_fallback = False
-                if not advice_numbers_match(answer, advice_turn.facts, request.text):
+                if model_failed:
+                    answer = render_advice_fallback(advice_turn.facts, self._prompts)
+                    used_fallback = True
+                elif not advice_numbers_match(answer, advice_turn.facts, request.text):
                     extra = sorted(
                         unit_numbers(answer) - allowed_advice_numbers(advice_turn.facts) - user_numbers(request.text)
                     )
@@ -300,7 +329,9 @@ class StreamChatUseCase:
                     answer = f"{answer.rstrip()}\n\n{advice_turn.follow_up_question}"
                 yield ChatEvent("delta", {"text": answer})
             elif intent == ChatIntent.BANK_COMPARE and deterministic is None:
-                if not bank_compare_numbers_match(answer, bank_compare_turn.session, bank_compare_turn.result):
+                if model_failed:
+                    answer = bank_compare_turn.answer
+                elif not bank_compare_numbers_match(answer, bank_compare_turn.session, bank_compare_turn.result):
                     logger.warning("BANK_COMPARE_NUMBER_MISMATCH")
                     answer = bank_compare_turn.answer
                 yield ChatEvent("delta", {"text": answer})
@@ -317,7 +348,15 @@ class StreamChatUseCase:
                         "RETRIEVAL_NUMBER_MISMATCH extra=%s",
                         [str(n) for n in sorted(retrieval_extra_numbers(answer, sources=sources))[:10]],
                     )
-                    answer = _RETRIEVAL_NUMBER_FALLBACK
+                    remaining = deadline - asyncio.get_running_loop().time()
+                    rewritten = await self._rewrite_without_new_numbers(
+                        request.text, snapshot.history, memory_context, guidance, grounded.prompt_context, remaining,
+                    )
+                    if rewritten and retrieval_numbers_match(rewritten, sources=sources):
+                        answer = rewritten
+                    else:
+                        logger.warning("RETRIEVAL_REWRITE_FAILED")
+                        answer = self._prompts.get(PromptName.RETRIEVAL_FALLBACK)
                     yield ChatEvent("delta", {"text": answer})
                 else:
                     for fragment in answer_parts:
@@ -365,6 +404,25 @@ class StreamChatUseCase:
             if snapshot is not None:
                 await self._record_failure(request, snapshot, error)
             raise error from exc
+
+    async def _rewrite_without_new_numbers(
+        self, text: str, history, memory_context: str, guidance: str, knowledge_context: str, seconds: float,
+    ) -> str | None:
+        """Nhờ mô hình viết lại một lần khi bản đầu có số ngoài nguồn; lỗi hoặc hết giờ thì trả None."""
+        if seconds < _MIN_REWRITE_SECONDS:
+            return None
+        parts: list[str] = []
+        try:
+            async with asyncio.timeout(seconds):
+                async for fragment in self._completion.stream_reply(
+                    text, history=history, memory_context=memory_context,
+                    guidance=f"{guidance}\n\n{self._prompts.get(PromptName.RETRIEVAL_REWRITE)}",
+                    knowledge_context=knowledge_context,
+                ):
+                    parts.append(fragment)
+        except (TimeoutError, ChatProviderUnavailable):
+            return None
+        return "".join(parts).strip() or None
 
     @staticmethod
     def _updated_memory(

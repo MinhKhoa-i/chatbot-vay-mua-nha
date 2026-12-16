@@ -22,11 +22,12 @@ async function request(path, init) {
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* Hợp đồng API (khớp docs/api.md, mục 3.2):
-   POST {API_URL}/api/chat  { message, session_id }
+   POST {API_URL}/api/chat  { message, session_id, client_request_id? }
    ->   { reply, updated_at, estimate?: { amount, years, rate, method?, monthly_payment?, total_interest? },
           advice?: kết quả /api/advise (mục 3.6) kèm profile, ranked_banks }
    Thiếu monthly_payment thì EstimateCard gọi estimateLoan() để backend tính. */
-export async function getReply({ message, sessionId }) {
+// requestId: gửi lại cùng mã khi thử lại sau TIMEOUT/NETWORK_ERROR thì không bị ghi trùng câu hỏi
+export async function getReply({ message, sessionId, requestId }) {
   if (!USE_MOCK) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
@@ -36,7 +37,7 @@ export async function getReply({ message, sessionId }) {
         res = await fetch(`${API_URL}/api/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, session_id: sessionId }),
+          body: JSON.stringify({ message, session_id: sessionId, client_request_id: requestId }),
           signal: controller.signal,
         });
       } catch {
@@ -53,6 +54,15 @@ export async function getReply({ message, sessionId }) {
   }
   await new Promise((r) => setTimeout(r, 1400));
   return mockReply(message);
+}
+
+// DELETE /api/chat/{session_id} (docs/api.md, mục 3.2.1): xóa cuộc trò chuyện trên máy chủ. Lỗi thì ném ngoại lệ.
+export async function deleteChat(sessionId) {
+  if (USE_MOCK) return;
+  const res = await fetch(`${API_URL}/api/chat/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE", signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error("HTTP " + res.status);
 }
 
 // GET /api/banks (docs/api.md, mục 3.4) -> { banks[], updated_at, is_sample }
@@ -192,7 +202,7 @@ async function mockAdvice(message) {
     const reply = `Với thu nhập ${shortVnd(input.monthly_income)} và chi tiêu ${shortVnd(input.monthly_expenses)} mỗi tháng, `
       + `khoản vay ${shortVnd(input.amount)} trong ${input.years} năm đang ở mức rủi ro cao: tiền trả chiếm `
       + `${String(base.dti_percent).replace(".", ",")}% thu nhập và mỗi tháng thiếu ${vnd(-residual)}. `
-      + "Xem chi tiết và phương án nhẹ hơn ở thẻ bên dưới.";
+      + "Xem chi tiết và phương án nhẹ hơn ở thẻ bên trên.";
     return { reply, updated_at: advice.updated_at, advice };
   }
   advice.rating = "chua_du_thong_tin";

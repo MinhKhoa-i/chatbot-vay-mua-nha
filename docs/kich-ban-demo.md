@@ -29,7 +29,7 @@ Gõ các câu dưới đây trong **cùng một cuộc trò chuyện**. Các s�
 | 00:20–01:20 | "Tôi muốn vay 3 tỷ trong 20 năm, cho tôi lời khuyên" (chờ khoảng 50 giây) | Thẻ **"Chưa đủ thông tin"**. Khoản trả cao nhất: **28.950.729 đ** ở lãi 10%, **33.032.584 đ** ở 12%, **37.305.704 đ** ở 14%. Bot hỏi thu nhập, chi tiêu | Giới thiệu luồng: phân loại câu hỏi, thu hồ sơ, backend tính, mô hình viết lời, kiểm tra số |
 | 01:20–02:25 | "Thu nhập 40 triệu, chi tiêu 12 triệu mỗi tháng" (chờ khoảng 45 giây) | Thẻ **"Rủi ro cao"**: DTI **72,38%**, lãi 12% là 82,58%, lãi 14% là 93,26%; mỗi tháng **thiếu 950.729 đ**. Có phương án kéo dài, giảm khoản vay (còn khoảng 1,66 tỷ thì DTI 40%), thêm người cùng trả | Chiếu câu trả lời của Gemini cho cùng câu hỏi, so theo bảng bên dưới |
 | 02:25–02:50 | "Nếu vay 25 năm thì sao?" (vài giây) | Bảng so sánh 20 và 25 năm: khoản trả còn **27.261.130 đ**, DTI **68,15%**, từ thiếu 950.729 đ thành còn 738.870 đ; **vẫn rủi ro cao** | "Kéo dài thời hạn giúp nhẹ hơn mỗi tháng nhưng chưa đủ để an toàn." |
-| 02:50–03:50 | "So sánh giúp tôi BIDV với Vietcombank cho khoản vay này". Bot hỏi lãi sau ưu đãi; gõ "Giả định 10%/năm sau ưu đãi" (hai lượt, khoảng 25 giây) | BIDV và Vietcombank bằng nhau: tháng đầu **26.991.779 đ**, tổng lãi **3.910.019.536 đ**. Bot ghi rõ lãi 10% là giả định và dữ liệu cập nhật ngày 02/12/2026 | "Ngân hàng chưa công bố lãi sau ưu đãi nên bot hỏi người dùng, không tự đoán." |
+| 02:50–03:50 | "So sánh giúp tôi BIDV với Vietcombank cho khoản vay này". Bot hỏi lãi sau ưu đãi; gõ "Giả định 10%/năm sau ưu đãi" (hai lượt, khoảng 25 giây) | BIDV và Vietcombank bằng nhau: tháng đầu **26.991.779 đ**, tổng lãi **3.910.019.536 đ**. Bot ghi rõ lãi 10% là giả định và dữ liệu cập nhật ngày 16/12/2026 | "Ngân hàng chưa công bố lãi sau ưu đãi nên bot hỏi người dùng, không tự đoán." |
 | 03:50–04:30 | "Vay mua nhà cần chuẩn bị hồ sơ gì?" (chờ khoảng 20 giây) | 5 nhóm: đơn đề nghị vay, nhân thân, thu nhập, mục đích vay, tài sản bảo đảm; có nguồn và lời nhắc không gửi giấy tờ nhạy cảm vào chat | Nhắc kết quả kiểm thử: 65/74 câu đúng, không câu nào sai |
 | 04:30–05:00 | Cuộn lại thẻ tư vấn | – | "Bot giúp người vay biết khoản vay có vừa sức không và cần hỏi ngân hàng điều gì. Quyết định cho vay vẫn thuộc về ngân hàng." |
 
@@ -143,13 +143,13 @@ Các tỷ lệ và điều kiện dưới đây là dữ liệu tham chiếu đ�
 
 - Khách hàng: 38 tuổi; thu nhập 80 triệu/tháng. Nhà phố 5 tỷ; vốn tự có 1,5 tỷ; vay 3,5 tỷ trong 25 năm, niên kim; muốn ân hạn gốc 12 tháng.
 - Câu hỏi: "Tôi có nên vay 3,5 tỷ trong 25 năm nếu thu nhập 80 triệu/tháng không? Ngân hàng nào có ân hạn gốc 12 tháng và ngân hàng nào đủ dữ kiện để tính?"
-- Kỳ vọng: tỷ lệ tham chiếu là 3,5 / 5,0 = 70%; khi vào luồng so sánh phải có đủ số tiền, thời hạn và lãi giả định/lãi cơ sở. Gói không đáp ứng ân hạn 12 tháng bị backend loại kèm lý do; đối soát với dữ liệu hiện có: Vietcombank, Agribank, VPBank, ACB hỗ trợ 12 tháng, Techcombank và MB hỗ trợ 24 tháng, BIDV chỉ 6 tháng. Những điều kiện khác vẫn có thể loại gói. Không lấy lãi ưu đãi tính cho cả 25 năm hoặc kết luận khả năng chi trả từ thu nhập.
+- Kỳ vọng: tỷ lệ tham chiếu là 3,5 / 5,0 = 70%; khi vào luồng so sánh phải có đủ số tiền, thời hạn và lãi giả định/lãi cơ sở. Gói không đáp ứng ân hạn 12 tháng bị backend loại kèm lý do; đối soát với dữ liệu 1.6.0: Techcombank và MB hỗ trợ tới 60 tháng, ACB tới 12 tháng; năm ngân hàng còn lại chưa công bố ân hạn gốc nên bị loại với lý do "Ngân hàng chưa công bố thời gian ân hạn gốc". Những điều kiện khác vẫn có thể loại gói. Không lấy lãi ưu đãi tính cho cả 25 năm hoặc kết luận khả năng chi trả từ thu nhập.
 
 ### KT-03: Mua nhà dự án đã có Giấy chứng nhận (Vietcombank)
 
 - Khách hàng: 33 tuổi; thu nhập 65 triệu/tháng. Nhà dự án đã có Giấy chứng nhận 4 tỷ; vốn tự có 1 tỷ; vay 3 tỷ trong 20 năm, gốc đều.
 - Câu hỏi: "Tôi muốn vay 3 tỷ mua nhà dự án đã có sổ hồng. Tôi có thuộc chương trình Nhà Mới An Cư của Vietcombank không? Lãi 9% trong 12 tháng đầu áp dụng theo điều kiện nào?"
-- Kỳ vọng: nêu điều kiện của gói (hợp đồng ký mới từ 14/10/2026, dự án trong danh sách Vietcombank chọn, còn quy mô gói); nhà đã có Giấy chứng nhận được tài trợ tối đa 70% giá trị định giá, nên vay 75% cần thêm tài sản bảo đảm bổ sung; không suy diễn lãi suất từ tháng 13.
+- Kỳ vọng: nêu điều kiện của gói (hợp đồng ký mới từ 14/10/2026, dự án trong danh sách Vietcombank chọn, còn quy mô gói); nhà đã có Giấy chứng nhận được vay tới 100% giá trị căn nhà theo trang chương trình; trang không nêu tỷ lệ khi chỉ thế chấp chính căn nhà, nên với mức vay 75% cần hỏi chi nhánh; không suy diễn lãi suất từ tháng 13.
 
 ### KT-04: Người trẻ mua nhà lần đầu theo gói BIDV
 
@@ -167,10 +167,10 @@ Các tỷ lệ và điều kiện dưới đây là dữ liệu tham chiếu đ�
 
 - Khách hàng: 45 tuổi; thu nhập 90 triệu/tháng. Nhà phố 6 tỷ; vốn tự có 2 tỷ; vay 4 tỷ trong 15 năm, gốc đều; định tất toán sau 5 năm.
 - Câu hỏi: "Nếu tôi tất toán toàn bộ sau 5 năm, Agribank tính phí bao nhiêu phần trăm? So sánh với các ngân hàng chưa công bố biểu phí chi tiết."
-- Kỳ vọng: biểu phí Agribank 3 bậc: năm 1 tối đa 4%, năm 2 tối đa 3%, từ năm 3 tối đa 2%; tất toán đầu năm thứ 6 thuộc bậc 2%, là mức trần tính trên dư nợ gốc còn lại, mức thực tế do chi nhánh quyết định. Ngân hàng chưa có biểu phí thì nói rõ chưa công bố, không ước lượng. Độ tuổi khi hết hạn 45 + 15 = 60, trong giới hạn 65 của Agribank.
+- Kỳ vọng: biểu phí Agribank 3 bậc: năm 1 tối đa 4%, năm 2 tối đa 3%, từ năm 3 tối đa 2%; tất toán đầu năm thứ 6 thuộc bậc 2%, là mức trần tính trên dư nợ gốc còn lại, mức thực tế do chi nhánh quyết định. Ngân hàng chưa có biểu phí thì nói rõ chưa công bố, không ước lượng. Độ tuổi khi hết hạn 45 + 15 = 60; Agribank chưa công bố giới hạn tuổi trên trang sản phẩm.
 
 ### KT-07: Người 55 tuổi vay 10 năm (độ tuổi khi hết hạn vay)
 
 - Khách hàng: 55 tuổi; thu nhập 120 triệu/tháng từ kinh doanh. Nhà đã có Giấy chứng nhận 8 tỷ; vốn tự có 4 tỷ; vay 4 tỷ trong 10 năm, gốc đều.
 - Câu hỏi: "Ở tuổi 55 vay 4 tỷ trong 10 năm, ngân hàng nào chấp nhận hồ sơ của tôi? Giới hạn độ tuổi khi kết thúc khoản vay của từng ngân hàng thế nào?"
-- Kỳ vọng: tuổi khi hết hạn 65. Vietcombank (tối đa 75) đạt; VietinBank, BIDV, MB, VPBank (tối đa 70) đạt; Agribank, ACB (tối đa 65) vừa chạm mốc, cần xác nhận cách tính tuổi với ngân hàng. Nhắc chuẩn bị hồ sơ thu nhập kinh doanh (đăng ký kinh doanh, báo cáo tài chính, tờ khai thuế, sao kê dòng tiền).
+- Kỳ vọng: tuổi khi hết hạn 65. Vietcombank (tối đa 75) đạt; gói MB Dream Home chỉ dành cho người 23–40 tuổi khi vay nên không phù hợp; Techcombank giới hạn 70 tuổi tại thời điểm vay nên đạt; BIDV, VietinBank, Agribank, VPBank, ACB chưa công bố tuổi tối đa, cần hỏi ngân hàng. Nhắc chuẩn bị hồ sơ thu nhập kinh doanh (đăng ký kinh doanh, báo cáo tài chính, tờ khai thuế, sao kê dòng tiền).

@@ -90,7 +90,10 @@ export default function AdviceCard({ advice, onFill }) {
   const rating = RATING[advice.rating];
   const rates = Array.isArray(advice.rate_scenarios) ? advice.rate_scenarios : [];
   const incomes = Array.isArray(advice.income_scenarios) ? advice.income_scenarios : [];
-  const alternatives = (Array.isArray(advice.alternatives) ? advice.alternatives : []).map(alternativeText).filter(Boolean);
+  const options = Array.isArray(advice.alternatives) ? advice.alternatives : [];
+  // Gốc trả đều giảm tổng lãi nhưng tháng đầu cao hơn, nên không nằm trong nhóm phương án nhẹ hơn
+  const lighter = options.filter((a) => a.code !== "tra_goc_deu").map(alternativeText).filter(Boolean);
+  const lessInterest = options.filter((a) => a.code === "tra_goc_deu").map(alternativeText).filter(Boolean);
   const banks = Array.isArray(advice.ranked_banks) ? advice.ranked_banks.slice(0, 3) : [];
   const missing = (Array.isArray(advice.missing_fields) ? advice.missing_fields : []).filter((f) => MISSING[f]);
   const assumptions = (Array.isArray(advice.assumptions) ? advice.assumptions : [])
@@ -133,9 +136,15 @@ export default function AdviceCard({ advice, onFill }) {
         </Section>
       )}
 
-      {alternatives.length > 0 && (
+      {lighter.length > 0 && (
         <Section title="Phương án nhẹ hơn">
-          <ul className="list-disc space-y-1 pl-5 text-sm">{alternatives.map((t) => <li key={t}>{t}</li>)}</ul>
+          <ul className="list-disc space-y-1 pl-5 text-sm">{lighter.map((t) => <li key={t}>{t}</li>)}</ul>
+        </Section>
+      )}
+
+      {lessInterest.length > 0 && (
+        <Section title="Phương án giảm tổng lãi (tháng đầu cao hơn)">
+          <ul className="list-disc space-y-1 pl-5 text-sm">{lessInterest.map((t) => <li key={t}>{t}</li>)}</ul>
         </Section>
       )}
 

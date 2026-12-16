@@ -121,7 +121,7 @@ BANK_SCHEMA: Dict[str, Any] = {
                         "required": ["summary", "grace_period_months", "early_repayment_penalty"],
                         "properties": {
                             "summary": {"type": "string"},
-                            "grace_period_months": {"type": "integer", "minimum": 0},
+                            "grace_period_months": {"type": ["integer", "null"], "minimum": 0},
                             "early_repayment_penalty": {
                                 "type": "object",
                                 "required": ["fee_published", "rate_is_upper_bound", "description", "tiers"],
@@ -153,12 +153,12 @@ BANK_SCHEMA: Dict[str, Any] = {
                         "type": "object",
                         "required": ["max_ltv_percent", "max_loan_term_years"],
                         "properties": {
-                            "max_ltv_percent": {"type": "number", "minimum": 1, "maximum": 100},
+                            "max_ltv_percent": {"type": ["number", "null"], "minimum": 1, "maximum": 100},
                             "max_ltv_note": {"type": "string"},
-                            "max_loan_term_years": {"type": "integer", "minimum": 1, "maximum": 50},
-                            "min_loan_term_years": {"type": "integer", "minimum": 1},
+                            "max_loan_term_years": {"type": ["integer", "null"], "minimum": 1, "maximum": 50},
+                            "min_loan_term_years": {"type": ["integer", "null"], "minimum": 1},
                             "max_loan_amount": {"type": ["number", "null"]},
-                            "min_loan_amount": {"type": "number"},
+                            "min_loan_amount": {"type": ["number", "null"]},
                         },
                     },
                     "eligibility": {
@@ -171,15 +171,15 @@ BANK_SCHEMA: Dict[str, Any] = {
                             "general_requirements",
                         ],
                         "properties": {
-                            "min_age": {"type": "integer", "minimum": 18},
-                            "max_age_at_loan_end": {"type": "integer", "maximum": 80},
+                            "min_age": {"type": ["integer", "null"], "minimum": 18},
+                            "max_age_at_loan_end": {"type": ["integer", "null"], "maximum": 80},
                             "borrower_scope": {"type": "string"},
                             "min_monthly_income": {"type": ["number", "null"]},
                             "accepted_collateral": {
                                 "type": "array",
                                 "items": {"type": "string"},
                             },
-                            "processing_time_days": {"type": "string"},
+                            "processing_time_days": {"type": ["string", "null"]},
                             "general_requirements": {
                                 "type": "array",
                                 "items": {"type": "string"},
@@ -375,12 +375,12 @@ def validate_business_rules(data: Dict[str, Any]) -> Tuple[List[str], List[str]]
         limit = bank.get("loan_limit", {})
         if isinstance(limit, dict):
             max_ltv = limit.get("max_ltv_percent")
-            if max_ltv is None or not isinstance(max_ltv, (int, float)) or not (1 <= max_ltv <= 100):
-                errors.append(f"{prefix} 'loan_limit.max_ltv_percent' ({max_ltv}) phải từ 1 đến 100")
+            if max_ltv is not None and (not isinstance(max_ltv, (int, float)) or not (1 <= max_ltv <= 100)):
+                errors.append(f"{prefix} 'loan_limit.max_ltv_percent' ({max_ltv}) phải từ 1 đến 100 hoặc null")
 
             max_term = limit.get("max_loan_term_years")
-            if max_term is None or not isinstance(max_term, int) or not (1 <= max_term <= 50):
-                errors.append(f"{prefix} 'loan_limit.max_loan_term_years' ({max_term}) phải là số nguyên từ 1 đến 50")
+            if max_term is not None and (not isinstance(max_term, int) or not (1 <= max_term <= 50)):
+                errors.append(f"{prefix} 'loan_limit.max_loan_term_years' ({max_term}) phải là số nguyên từ 1 đến 50 hoặc null")
         else:
             errors.append(f"{prefix} 'loan_limit' phải là object")
 
@@ -567,8 +567,9 @@ def check_banks_file(file_path: Path) -> bool:
             rate_str = f"{ir.get('promo_rate')}% ({ir.get('promo_duration_months')}T)"
         else:
             rate_str = "Chưa công bố"
-        ltv_str = f"{b.get('loan_limit', {}).get('max_ltv_percent')}%"
-        term_str = f"{b.get('loan_limit', {}).get('max_loan_term_years')} năm"
+        ltv, term = (b.get("loan_limit", {}).get(k) for k in ("max_ltv_percent", "max_loan_term_years"))
+        ltv_str = "-" if ltv is None else f"{ltv}%"
+        term_str = "-" if term is None else f"{term} năm"
         source = b.get("source_url", "")
         if len(source) > 30:
             source = source[:27] + "..."

@@ -1,9 +1,11 @@
 import asyncio
 import logging
+import re
 from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from typing import Any
 
+from app.application.use_cases.compare_banks import PREPAY_FIELDS
 from app.domain.entities.advice_profile import WHAT_IF_DELTA_FIELDS, AdviceProfile
 from app.domain.entities.bank_rank import BankRankRequest, BankRankResult, RankedBank
 from app.domain.entities.knowledge_evidence import GroundedContext
@@ -21,6 +23,12 @@ _TOP_RANKED_BANKS = 3
 _ADVICE_RETRIEVAL_TERMS = "hồ sơ quy trình vay mua nhà rủi ro lời khuyên"
 _MONEY_FIELDS = (
     "amount", "monthly_income", "monthly_expenses", "property_value", "own_capital", "existing_monthly_debt",
+)
+# Khách hỏi xác suất/khả năng được duyệt: phải từ chối nêu con số, kể cả khi hồ sơ còn thiếu thông tin.
+_APPROVAL_ODDS = re.compile(
+    r"(xác suất|tỷ lệ|tỉ lệ|khả năng|cơ hội|(bao nhiêu|mấy) (phần trăm|%))[^.?!\n]{0,40}duyệt"
+    r"|duyệt[^.?!\n]{0,40}((bao nhiêu|mấy) (phần trăm|%)|xác suất)",
+    re.IGNORECASE,
 )
 _MAGNITUDE_SLIPS = tuple(Decimal(10) ** k for k in (1, 2, 3, -1, -2, -3))
 
@@ -49,6 +57,30 @@ def _fix_magnitude_slips(updates: dict, text: str, history: tuple[tuple[str, str
                 break
     return fixed
 
+_METHOD_NAMES = {"annuity": "trả đều gốc và lãi", "reducing_balance": "gốc trả đều, lãi giảm dần"}
+_ALTERNATIVE_NAMES = {
+    "keo_dai_thoi_han": "Kéo dài thời hạn",
+    "tra_goc_deu": "Chuyển sang gốc trả đều (giảm tổng lãi, tháng đầu cao hơn)",
+    "giam_khoan_vay": "Giảm khoản vay",
+    "them_nguoi_cung_tra": "Thêm người cùng trả nợ",
+}
+
+
+def _named_alternatives(alternatives: Any) -> list[dict[str, Any]]:
+    """Gắn tên phương án và phương thức trả bằng tiếng Việt để mô hình không gắn nhầm (EVAL-70)."""
+    return [
+        {"ten_phuong_an": _ALTERNATIVE_NAMES.get(item.get("code"), ""),
+         **({"cach_tra_no": _METHOD_NAMES[item["method"]]} if item.get("method") in _METHOD_NAMES else {}),
+         **item}
+        for item in alternatives or [] if isinstance(item, dict)
+    ]
+
+
+def _banks_without_prepay(banks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Luồng tư vấn không hỏi trả trước nên phí trả trước luôn là 0; bỏ đi để không bị hiểu là miễn phí."""
+    return [{key: value for key, value in bank.items() if key not in PREPAY_FIELDS} for bank in banks]
+
+
 ADVICE_FIELD_LABELS = {
     "amount": "số tiền dự định vay (VND)",
     "years": "thời hạn vay mong muốn (số năm, từ 1 đến 35)",
@@ -71,6 +103,14 @@ def render_advice_questions(fields_to_ask: tuple[str, ...], prompts: PromptCatal
         return ""
     labels = ", ".join(ADVICE_FIELD_LABELS[name] for name in fields_to_ask)
     return prompts.get(PromptName.ADVICE_QUESTIONS).format(fields=labels)
+
+
+def _total_interest_by_method(schedules: Any) -> dict[str, int]:
+    """Tổng lãi của từng cách trả ở lãi cơ sở, để mô hình không gắn tổng lãi của cách này cho cách kia."""
+    return {
+        _METHOD_NAMES[method]: sum(year["total_interest"] for year in years)
+        for method, years in (schedules or {}).items() if method in _METHOD_NAMES and years
+    }
 
 
 def serialize_advice_profile(profile: AdviceProfile) -> dict[str, Any]:
@@ -179,7 +219,9 @@ class AdviseUseCase:
             # Khách nói "vay phần còn lại": code lấy giá nhà trừ vốn tự có, không để LLM tự trừ.
             updated = replace(updated, amount=updated.property_value - updated.own_capital)
         if not updated.ready:
-            return AdviceTurn(render_advice_questions(updated.next_questions(), self._prompts), updated)
+            questions = render_advice_questions(updated.next_questions(), self._prompts)
+            opening = PromptName.ADVICE_APPROVAL_ODDS if _APPROVAL_ODDS.search(text) else PromptName.ADVICE_NOT_READY
+            return AdviceTurn(f"{self._prompts.get(opening).strip()}\n\n{questions}", updated)
 
         advice_result, rank_result = await self._advise_and_rank(updated)
         requested = await self._requested_scenarios(updated, extraction.scenarios)
@@ -196,6 +238,11 @@ class AdviseUseCase:
             "ranked_banks": top_ranked,
         }
         facts: dict[str, Any] = dict(advice_payload)
+        facts["alternatives"] = _named_alternatives(advice_payload.get("alternatives"))
+        interest_by_method = _total_interest_by_method(advice_payload.get("repayment_schedules"))
+        if interest_by_method:
+            facts["tong_lai_theo_cach_tra"] = interest_by_method
+        facts["ranked_banks"] = _banks_without_prepay(top_ranked)
         if rank_result is not None:
             facts["banks_updated_at"] = rank_result.updated_at
             facts["banks_is_sample"] = rank_result.is_sample
@@ -268,7 +315,7 @@ class AdviseUseCase:
                 "ltv_percent": payload.get("ltv_percent"),
                 # Phương án thay thế tính ở đúng kịch bản này, ví dụ trả gốc đều ở lãi 12%.
                 "phuong_an_thay_the": [
-                    alt for alt in payload.get("alternatives") or []
+                    alt for alt in _named_alternatives(payload.get("alternatives"))
                     if alt.get("code") in ("tra_goc_deu", "keo_dai_thoi_han")
                 ],
             })

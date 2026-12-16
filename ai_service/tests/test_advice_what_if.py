@@ -107,6 +107,7 @@ def test_25_year_table_matches_issue_numbers():
     assert "| Thời hạn vay | 20 năm | 25 năm |" in text
     assert "| Tiền trả cao nhất mỗi tháng | 28.950.729 đ | 27.261.130 đ |" in text
     assert "| Tỷ lệ trả nợ trên thu nhập (DTI) | 72,38% | 68,15% |" in text
+    assert "| Tổng lãi cả kỳ | " in text
     assert "| Tiền còn lại mỗi tháng | thiếu 950.729 đ | 738.870 đ |" in text
     assert "| Đánh giá | rủi ro cao | rủi ro cao |" in text
     assert "Số tiền vay" not in text  # dòng không đổi thì không hiện

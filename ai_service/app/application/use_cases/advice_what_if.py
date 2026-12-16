@@ -115,6 +115,7 @@ def _rows(before: dict, after: dict) -> list[tuple[str, str, str]]:
         ("Tiền trả cao nhất mỗi tháng", _money(old_base.get("max_payment")), _money(new_base.get("max_payment"))),
         ("Tỷ lệ trả nợ trên thu nhập (DTI)", _percent(old_base.get("dti_percent")),
          _percent(new_base.get("dti_percent"))),
+        ("Tổng lãi cả kỳ", _money(old_base.get("total_interest")), _money(new_base.get("total_interest"))),
         ("Tiền còn lại mỗi tháng", _money(before.get("residual_monthly")), _money(after.get("residual_monthly"))),
         ("Đánh giá", RATING_TEXT.get(before.get("rating"), "chưa xác định"),
          RATING_TEXT.get(after.get("rating"), "chưa xác định")),

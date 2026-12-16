@@ -236,6 +236,8 @@ Các lời gọi LLM đặt giới hạn đầu ra riêng theo tác vụ để t
 | Phân loại ý định | 256 token | 10 giây |
 | Trích xuất dữ liệu khoản vay | 512 token | 10 giây |
 
+Một lượt trả lời phải xong trong 55 giây tính từ lúc nhận câu hỏi (`_REQUEST_BUDGET_SECONDS` trong `stream_chat.py`), vì backend ngắt kết nối sau 60 giây. Bước hiểu câu hỏi chậm thì thời gian viết câu trả lời bị rút ngắn. Ở luồng tư vấn và so sánh ngân hàng, mô hình lỗi hoặc quá giờ thì API trả bản dựng sẵn từ kết quả backend và ghi log `MODEL_FAILED_USING_CODE_ANSWER`. Ở luồng tra cứu, bản nháp có số ngoài nguồn được viết lại một lần trong thời gian còn lại, rồi mới dùng câu dựng sẵn.
+
 Timeout lấy từ biến môi trường `LLM_TIMEOUT_SECONDS` (mặc định trong code là 45 giây; có thể đặt trong `.env`) nhưng bị chặn theo bảng trên để tác vụ ngắn không chờ quá lâu. `max_tokens` là mức tối đa cho đầu ra, không phải số token luôn được dùng. Nếu response chạm giới hạn và bị cắt, hãy xem lại log/finish reason trước khi tăng mức; mức cao hơn có thể làm tăng chi phí.
 
 Mỗi lần gọi ghi một log `LLM request usage` với tên tác vụ/model, `duration_ms`, `prompt_tokens`, `completion_tokens`, `total_tokens`, `cost` và trạng thái. Chat là streaming nên usage chỉ có khi nhận được chunk cuối từ provider; nếu stream bị ngắt hoặc provider không trả usage, log ghi `unknown`/`incomplete_or_error`, không giả định là 0. Các phản hồi không streaming cũng ghi usage nếu provider cung cấp.
@@ -295,7 +297,7 @@ Chat request yêu cầu `client_request_id` UUID và `text` từ 1–4000 ký t�
 
 ## Giới hạn và lưu ý bảo mật
 
-- Đây là demo, chưa phải hệ thống tư vấn tín dụng/duyệt vay. Có mô phỏng trả góp qua backend (niên kim hoặc gốc đều, lãi cố định hoặc một giai đoạn ưu đãi rồi một mức lãi); không có đánh giá khả năng chi trả hoặc endpoint phê duyệt vay trong AI service. Không coi nội dung chatbot là báo giá, lãi suất hiện hành hoặc cam kết duyệt vay.
+- Đây là demo, chưa phải hệ thống tư vấn tín dụng/duyệt vay. Số liệu ước tính, hạn mức theo giới hạn khách tự nêu, tiền lãi theo ngày, so sánh ngân hàng và tư vấn đều do backend tính; không có endpoint phê duyệt vay. Không coi nội dung chatbot là báo giá, lãi suất hiện hành hoặc cam kết duyệt vay.
 - API hội thoại hiện không yêu cầu xác thực; ba API quản trị kho tri thức (upload, xem trạng thái và bật/tắt tài liệu) yêu cầu `X-Admin-Key` khớp với `ADMIN_API_KEY`. Nếu `ADMIN_API_KEY` để trống, các API quản trị bị từ chối với lỗi cấu hình. Không mở cổng ra Internet, không đưa dữ liệu khách hàng thật lên môi trường chia sẻ và chỉ chia sẻ khóa cho người vận hành được phép quản trị kho tri thức. CORS cho phép origin frontend local, nhưng CORS không phải cơ chế xác thực.
 - Nội dung hội thoại được mã hóa AES-256-GCM bằng `DATA_ENCRYPTION_KEY_BASE64`; hãy bảo vệ và sao lưu khóa an toàn. Mất khóa đồng nghĩa không đọc được payload đã mã hóa. Không đặt khóa thật trong git, log, issue hoặc lệnh shell được chia sẻ.
 - FAQ demo phải được đối chiếu với nguồn gốc và tình trạng hiệu lực trước khi đánh dấu verified. Tài liệu không được review không nên upload dưới dạng tài liệu đã duyệt; câu trả lời retrieval chỉ nên căn cứ vào nguồn đã được nạp/duyệt. API/provider vẫn có thể lỗi hoặc dữ liệu có thể cũ.
